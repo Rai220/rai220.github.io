@@ -1,31 +1,41 @@
-# Cyberpunk Portfolio
+# Konstantin Krestnikov · [krestnikov.org](https://krestnikov.org/)
 
-Personal portfolio website with cyberpunk terminal aesthetic.
+Bilingual portfolio built with React, TypeScript and Express. The production build includes prerendered Russian HTML. React adds language selection, project expansion, media filters and a rotatable trefoil knot.
 
-🚀 Built with React, TypeScript, and Tailwind CSS
-✨ Featuring particle effects, animations, and modern UI components
+[Desktop preview](docs/desktop.jpg) · [Mobile preview](docs/mobile.jpg)
 
-## Features
-- Hero section with typing animation
-- Animated statistics counters
-- Project showcase
-- Skills matrix with progress bars
-- YouTube videos and blog posts
-- Contact section
+## Run locally
 
-## Development
-```bash
-npm install
+Use Node.js 20.19+ and npm. No database, tokens or other services are required.
+
+```sh
+npm ci
 npm run dev
 ```
 
-## Build
-```bash
+Open [localhost:5000](http://localhost:5000/). Set `PORT` to change the port.
+
+## Verify and deploy
+
+```sh
+npm run check
 npm run build
+npm test
+npm start
 ```
 
-The built site will be in `dist/public` directory.
+The tests read the generated HTML and JSON, so build first. GitHub Actions runs the checks and deploys `dist/public` to GitHub Pages on pushes to `master`. The Express bundle in `dist/index.js` is for local production previews or standalone hosting.
 
-## Analytics
+## Update the site
 
-The production build includes Google Analytics 4 with measurement ID `G-RY8EJ63KRL`.
+- Edit `shared/portfolio.ts` for project, publication, media and API data. Translation pairs are ordered Russian, then English. Keep IDs stable and newest posts first.
+- Edit `client/src/App.tsx` for the introduction and contact links. The biography, services and media UI are in `components/Work.tsx`. The featured paper is in `components/Research.tsx`.
+- Edit `client/index.html` for metadata and `client/public/preview.jpg` for link previews. Google Analytics runs only in production.
+- The API exposes `projects`, `articles`, `posts`, `videos`, `skills` and `stats`. Express serves e.g. `/api/projects?lang=en`. Both deployments support `/api/projects.json` and `/api/projects.en.json`.
+- The former simulated GitHub activity feed and unmaintained star and view counts were removed. Use the linked repositories and media pages for live figures.
+
+## Editorial references
+
+- [NeurIPS 2026 poster](https://neurips.cc/virtual/2026/poster/151250), [revised paper](https://arxiv.org/abs/2603.11749) and [author’s announcement](https://t.me/robofuture/173)
+- [GigaChat 4 responsibilities](https://t.me/robofuture/187) and [team report](https://github.com/salute-developers/gigachat4)
+- [Agent workflow](https://t.me/robofuture/184) and [3D design experiments](https://t.me/robofuture/189)

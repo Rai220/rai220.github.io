@@ -31,14 +31,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
       
+      - name: Type check
+        run: npm run check
+
       - name: Build
         run: npm run build
+      - name: Verify static site
+        run: npm test
       
       - name: Add .nojekyll file
         run: touch ./dist/public/.nojekyll
-      
-      - name: Add SPA fallback
-        run: cp ./dist/public/index.html ./dist/public/404.html
       
       - name: Setup Pages
         uses: actions/configure-pages@v4
