@@ -9,7 +9,7 @@ import {
   Network,
 } from "lucide-react";
 import { useState } from "react";
-import { portfolio, type Language } from "../../../shared/portfolio";
+import { paper, portfolio, type Language } from "../../../shared/portfolio";
 
 export function Work({ lang }: { lang: Language }) {
   const en = lang === "en";
@@ -20,15 +20,19 @@ export function Work({ lang }: { lang: Language }) {
         <div className="bio">
           <p>
             {en
-              ? "On the GigaChat 4 team, I’m responsible for how the model works in agent harnesses and handles long tasks. For example, can it write code, run tests and fix errors without human guidance?"
-              : "В команде GigaChat 4 я отвечаю за то, как модель работает в агентных средах и справляется с длинными задачами. Сможет ли она, например, написать код, запустить тесты и исправить ошибки без подсказок человека?"}
+              ? "I work as an individual contributor. I write the code, design experiments and test whether an agent can finish a real task. In korovany_bench, I give several models the same game brief and play what they build."
+              : "Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей. Например, в korovany_bench я даю разным моделям одно задание на разработку игры, а потом играю в то, что получилось."}
           </p>
           <p>
             {en
-              ? "As CTO of GigaChain, I led the development of the GigaChat Python SDK. It has been downloaded over a million times. I share experiments with agents and language models on RoboFuture."
-              : "В роли CTO GigaChain руководил разработкой Python SDK для GigaChat. Библиотеку скачали больше миллиона раз. Об экспериментах с агентами и языковыми моделями пишу в канале RoboFuture."}
+              ? "For my NeurIPS 2026 paper, I trained transformers from scratch. At Sber I worked on how GigaChat 4 handles long tasks with tools. As CTO of GigaChain, I led development of the GigaChat Python SDK, which has passed one million downloads."
+              : "Для своей статьи на NeurIPS 2026 я обучал трансформеры с нуля. В команде GigaChat 4 отвечал за то, как модель использует инструменты в многошаговых задачах. В роли CTO GigaChain руководил разработкой Python SDK для GigaChat. Его скачали больше миллиона раз."}
           </p>
           <div className="links">
+            <a href="https://github.com/Rai220/korovany/">
+              {en ? "Game benchmark" : "Бенчмарк с играми"}
+              <ArrowUpRight size={17} />
+            </a>
             <a href="https://t.me/robofuture/187">
               {en ? "My work on GigaChat 4" : "Моя работа над GigaChat 4"}
               <ArrowUpRight size={17} />
@@ -36,9 +40,6 @@ export function Work({ lang }: { lang: Language }) {
             <a href="https://github.com/salute-developers/gigachat4">
               {en ? "Technical report" : "Технический отчёт"}
               <ArrowUpRight size={17} />
-            </a>
-            <a href="https://t.me/robofuture">
-              RoboFuture <ArrowUpRight size={17} />
             </a>
           </div>
         </div>
@@ -50,14 +51,27 @@ export function Work({ lang }: { lang: Language }) {
         <div className="bio">
           <p>
             {en
-              ? "I help engineering teams design AI agents, choose evaluation methods and test prototypes on real tasks. I also mentor technical leads and speak about LLM research."
-              : "Помогаю инженерным командам проектировать ИИ-агентов, выбирать метрики качества и проверять прототипы на реальных задачах. Консультирую технических руководителей и выступаю с докладами об исследованиях LLM."}
+              ? "I can help your team build an agent, find out where it fails and measure whether a fix works. I also give talks on training language models and building agents, with demos from my own projects."
+              : "Помогу вашей команде собрать прототип агента, найти причины сбоев и проверить, что исправления работают. На конференциях и митапах рассказываю об обучении моделей и показываю агентов в деле."}
           </p>
           <Formats lang={lang} />
-          <a href="https://t.me/Krestnikov">
-            {en ? "Discuss a project" : "Обсудить проект"}{" "}
-            <ArrowUpRight size={18} />
-          </a>
+          <div className="links">
+            <a href="https://t.me/Krestnikov">
+              {en ? "Discuss a project" : "Обсудить проект"}{" "}
+              <ArrowUpRight size={18} />
+            </a>
+            <a
+              href={
+                "mailto:k.krestnikov@gmail.com?subject=" +
+                encodeURIComponent(
+                  en ? "Speaking invitation" : "Приглашение выступить",
+                )
+              }
+            >
+              {en ? "Invite me to speak" : "Пригласить выступить"}
+              <ArrowUpRight size={18} />
+            </a>
+          </div>
         </div>
       </section>
     </>
@@ -116,6 +130,23 @@ function Content({ lang }: { lang: Language }) {
     <section id="content">
       <h2>{en ? "Media" : "Материалы"}</h2>
       <div>
+        <div className="bio media-intro">
+          <p>
+            {en
+              ? "I run RoboFuture, where I share what I learn from building agents and training models. In this talk, I walk through the experiments behind my NeurIPS paper."
+              : "В RoboFuture показываю, как дать агенту память, проверить качество его кода и научить его работать с инструментами. В докладе «Сжатие приводит к истине?» рассказываю, как устроено исследование для NeurIPS."}
+          </p>
+          <div className="links">
+            <a href={paper.talk}>
+              {en ? "Watch the talk (RU)" : "Смотреть доклад"}
+              <ArrowUpRight size={17} />
+            </a>
+            <a href="https://t.me/robofuture">
+              RoboFuture
+              <ArrowUpRight size={17} />
+            </a>
+          </div>
+        </div>
         <div className="filters">
           {(Object.keys(menu) as (keyof typeof menu)[]).map((k) => (
             <button

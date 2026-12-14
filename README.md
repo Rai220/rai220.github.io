@@ -30,7 +30,7 @@ The tests read the generated HTML and JSON, so build first. GitHub Actions runs 
 
 - Edit `shared/portfolio.ts` for project, publication, media and API data. Translation pairs are ordered Russian, then English. Keep IDs stable and newest posts first.
 - Edit `client/src/App.tsx` for the introduction and contact links. The biography, services and media UI are in `components/Work.tsx`. The featured paper is in `components/Research.tsx`.
-- Edit `client/index.html` for metadata and `client/public/preview.jpg` for link previews. Google Analytics runs only in production.
+- Edit `client/index.html` for metadata and `client/public/ai-engineer.jpg` for link previews. Google Analytics runs only in production.
 - The API exposes `projects`, `articles`, `posts`, `videos`, `skills` and `stats`. Express serves e.g. `/api/projects?lang=en`. Both deployments support `/api/projects.json` and `/api/projects.en.json`.
 - The former simulated GitHub activity feed and unmaintained star and view counts were removed. Use the linked repositories and media pages for live figures.
 

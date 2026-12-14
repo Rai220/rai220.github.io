@@ -756,3 +756,6 @@ figcaption button:not(.reset) {
     transition: none;
   }
 }
+.media-intro {
+  margin-bottom: 32px;
+}

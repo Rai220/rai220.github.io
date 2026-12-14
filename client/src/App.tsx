@@ -41,16 +41,14 @@ export default function App() {
     document.documentElement.lang = lang;
     document.title =
       name +
-      (en
-        ? " — AI agents and LLM research"
-        : " — AI-агенты и исследования LLM");
+      (en ? " — AI Engineer & Evangelist" : " — AI-инженер и евангелист");
     document
       .querySelector('meta[name="description"]')
       ?.setAttribute(
         "content",
         en
-          ? "Konstantin Krestnikov (Rai220). Work on GigaChat 4, research at NeurIPS 2026, open source projects and talks."
-          : "Константин Крестников (Rai220). Работа над GigaChat 4, исследование на NeurIPS 2026, проекты с открытым кодом и доклады.",
+          ? "Konstantin Krestnikov (Rai220). I build AI agents, train language models and run RoboFuture. NeurIPS 2026 author. Projects, talks and collaboration."
+          : "Константин Крестников (Rai220). Создаю ИИ-агентов, обучаю языковые модели и веду RoboFuture. Автор статьи на NeurIPS 2026. Проекты, доклады и сотрудничество.",
       );
   }, [lang, name, en]);
   useEffect(() => {
@@ -80,7 +78,7 @@ export default function App() {
       <main>
         <div className="hero">
           <div className="intro">
-            <div className="role">AI Researcher &amp; Engineer</div>
+            <div className="role">AI Engineer (IC) &amp; Evangelist</div>
             <h1>
               {name.split(" ")[0]}
               <br />
@@ -89,8 +87,8 @@ export default function App() {
             </h1>
             <p>
               {en
-                ? "I work on GigaChat 4 at Sber and research how language models learn from conflicting data."
-                : "Работаю над GigaChat 4 в Сбере. Исследую, как языковые модели учатся на противоречивых данных."}
+                ? "I build AI agents and train language models. In my talks and on RoboFuture, I share the code and experiments behind them."
+                : "Создаю ИИ-агентов и обучаю языковые модели. Делюсь кодом и результатами экспериментов на конференциях и в канале RoboFuture."}
             </p>
             <div className="links socials">
               <a href={github}>
@@ -99,7 +97,7 @@ export default function App() {
               </a>
               <a href="https://t.me/robofuture">
                 <Send />
-                Telegram
+                RoboFuture
               </a>
               <a href="https://www.youtube.com/@robofuture">
                 <Youtube />
