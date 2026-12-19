@@ -28,11 +28,11 @@ function signature(index: number) {
     '<path d="M0-46 39 24H-39Z"/>',
     '<path d="M-42 0Q-16-51 0 0T42 0T0 0T-42 0Z"/>',
   ];
-  return `<svg class="signature" viewBox="-54 -54 108 108" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8"><g id="s${index}">${paths[shape]}</g>${Array.from({ length: 11 }, (_, i) => `<use href="#s${index}" transform="rotate(${(i + 1) * [15, 9, 10, 15][shape]})"/>`).join("")}</svg>`;
+  return `<svg class="signature" viewBox="-54 -54 108 108" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".62"><g id="s${index}">${paths[shape]}</g>${Array.from({ length: 17 }, (_, i) => `<use href="#s${index}" transform="rotate(${(i + 1) * [10, 6, 7, 11][shape]})${index > 3 ? `scale(${(1 - i * 0.035).toFixed(2)})` : ""}"/>`).join("")}</svg>`;
 }
 
 function waves() {
-  return `<svg class="waves" viewBox="0 0 440 190" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".9">${Array.from({ length: 36 }, (_, i) => `<path d="M-15 ${165 - i * 2} C140 ${240 - i * 6} 145 ${-108 + i * 7} 263 ${67 + i * 3} S410 ${215 - i * 8} 500 58"/>`).join("")}</svg>`;
+  return `<svg class="waves" viewBox="0 0 440 190" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="url(#wave)" stroke-width="1.1"><defs><linearGradient id="wave" x2=".92" y2=".63"><stop stop-color="#813920"/><stop offset=".36" stop-color="#ffb467"/><stop offset=".6" stop-color="#ffa65c"/><stop offset=".84" stop-color="#ee6720"/><stop offset="1" stop-color="#fdb871"/></linearGradient></defs><g>${Array.from({ length: 44 }, (_, i) => `<path d="M-15 ${168 - i * 2} C150 ${242 - i * 5} 145 ${-149 + i * 7} 263 ${58 + i * 3} S410 ${230 - i * 7} 500 48"/>`).join("")}</g></svg>`;
 }
 
 export function page(lang: Language, css: string, js: string) {
@@ -41,8 +41,8 @@ export function page(lang: Language, css: string, js: string) {
   const data = portfolio[lang];
   const name = t("Константин Крестников", "Konstantin Krestnikov");
   const bio = t(
-    "Создаю ИИ-агентов и обучаю языковые модели. Делюсь кодом и результатами экспериментов на конференциях и в канале RoboFuture.",
-    "I build AI agents and train language models. I share the code and experiments behind them in my talks and on RoboFuture.",
+    "Создаю ИИ-агентов и обучаю языковые модели. Пишу код, выступаю на конференциях и веду канал RoboFuture.",
+    "I build AI agents and train language models. I write code, speak at conferences and share my experiments on RoboFuture.",
   );
   const about = t("Обо мне", "About");
   const research = t("Исследования", "Research");
@@ -66,12 +66,13 @@ export function page(lang: Language, css: string, js: string) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#060a11">
+<meta name="theme-color" content="#08080a">
 <meta name="description" content="${bio}">
 <title>${name} · AI Engineer &amp; Evangelist</title>
 <link rel="alternate" hreflang="ru" href="/demo/">
 <link rel="alternate" hreflang="en" href="/demo/en/">
 <link rel="icon" href="/demo/mark.svg">
+<link rel="preload" as="image" href="/demo/assets/horizon.webp">
 <link rel="stylesheet" href="/demo/${css}">
 <script defer src="/demo/${js}"></script>
 </head>
@@ -87,27 +88,31 @@ export function page(lang: Language, css: string, js: string) {
 </header>
 <main class="wrap">
 <div class="hero">
+<div class="sky" aria-hidden="true"><canvas></canvas></div>
 <div class="intro">
-<div class="role"><i aria-hidden="true"></i> AI Engineer (IC) &amp; Evangelist</div>
-<h1>${name.split(" ").join("<br>")}<span>.</span></h1>
+<div class="role"><i aria-hidden="true"></i> AI Engineer (IC) <span>/</span> Evangelist</div>
+<h1>${name.split(" ")[0]}<br><em>${name.split(" ")[1]}</em></h1>
 <p>${bio}</p>
 <div class="social">
-<a href="https://github.com/Rai220">${github}GitHub</a>
-<a href="https://t.me/robofuture">${plane}RoboFuture</a>
-<a href="https://www.youtube.com/@robofuture">${youtube}YouTube</a>
+<a class="primary" href="#projects">${t("Мои проекты", "My projects")}${icon("M12 4v16m-6-6 6 6 6-6")}</a>
+<a href="https://github.com/Rai220" aria-label="GitHub" title="GitHub">${github}</a>
+<a href="https://t.me/robofuture" aria-label="RoboFuture" title="RoboFuture">${plane}</a>
+<a href="https://www.youtube.com/@robofuture" aria-label="YouTube" title="YouTube">${youtube}</a>
 </div>
 </div>
-<figure>
+<div class="deck">
+<a href="#research" class="discover">${icon("M12 3v17m-6-6 6 6 6-6")} NeurIPS 2026</a>
+</div>
+<figure class="gravity">
 <div class="stage">
-<svg class="fallback" viewBox="0 0 400 360" fill="none" stroke="currentColor" aria-hidden="true">
-${Array.from({ length: 36 }, (_, i) => `<ellipse cx="200" cy="180" rx="156" ry="69" transform="rotate(${i * 5} 200 180)"/>`).join("")}
-</svg>
-<canvas tabindex="0" aria-label="${t("Облако частиц. Вращайте перетаскиванием или стрелками клавиатуры. Home сбрасывает поворот.", "Particle cloud. Drag or use arrow keys to rotate. Home resets rotation.")}"></canvas>
+<div class="plate"><img class="horizon" alt="" src="/demo/assets/horizon.webp" width="2160" height="1080" fetchpriority="high"></div>
+<canvas tabindex="0" aria-label="${t("Космическая сцена. Вращайте перетаскиванием или стрелками клавиатуры. Home сбрасывает поворот.", "Cosmic scene. Drag or use arrow keys to rotate. Home resets rotation.")}"></canvas>
+<canvas class="halo" aria-hidden="true"></canvas>
 </div>
 <figcaption>
-<button id="prev" aria-label="${t("Предыдущая форма", "Previous shape")}">${chevron}</button>
-<output id="mode">01  /  ${t("Поток", "Flux")}</output>
-<button id="next" aria-label="${t("Следующая форма", "Next shape")}">${chevron}</button>
+<button id="prev" aria-label="${t("Предыдущая сцена", "Previous scene")}">${chevron}</button>
+<output id="mode">01   ${t("Горизонт событий", "Event horizon")}</output>
+<button id="next" aria-label="${t("Следующая сцена", "Next scene")}">${chevron}</button>
 <button id="pause" aria-label="${t("Пауза", "Pause")}">${icon("M8 5v14M16 5v14")}${icon("M6 4l13 8-13 8Z")}</button>
 <button id="zoom" aria-label="${t("Развернуть на весь экран", "Expand to fill window")}" aria-haspopup="dialog">${icon("M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6")}</button>
 </figcaption>
@@ -127,9 +132,9 @@ ${Array.from({ length: 36 }, (_, i) => `<ellipse cx="200" cy="180" rx="156" ry="
 <section id="about">
 <h2>${about}</h2>
 <div class="bio">
-<p>${t("Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей. В korovany_bench я даю разным моделям одно задание на разработку игры, а потом играю в то, что получилось.", "I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task. In korovany_bench, I give several models the same game brief and play what they build.")}</p>
+<p>${t('Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей. В <a href="https://github.com/Rai220/korovany/">korovany_bench</a> я даю разным моделям одно задание на разработку игры, а потом играю в то, что получилось.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task. In <a href="https://github.com/Rai220/korovany/">korovany_bench</a>, I give several models the same game brief and play what they build.')}</p>
 <p>${t("Для своей статьи на NeurIPS я обучал трансформеры с нуля. В команде GigaChat 4 отвечал за то, как модель использует инструменты в многошаговых задачах. В роли CTO GigaChain руководил разработкой Python SDK для GigaChat. Его скачали больше миллиона раз.", "For my NeurIPS paper I trained transformers from scratch. I worked on how GigaChat 4 uses tools for long tasks. As CTO of GigaChain, I led development of the GigaChat Python SDK, which has passed one million downloads.")}</p>
-<div class="links">${link("https://github.com/Rai220/korovany/", "korovany_bench")}${link("https://t.me/robofuture/187", t("Моя работа над GigaChat 4", "My work on GigaChat 4"))}${link("https://github.com/salute-developers/gigachat4", t("Технический отчёт", "Technical report"))}</div>
+<div class="links">${link("https://t.me/robofuture/187", t("Моя работа над GigaChat 4", "My work on GigaChat 4"))}${link("https://github.com/salute-developers/gigachat4", t("Технический отчёт", "Technical report"))}</div>
 </div>
 </section>
 <section id="projects"><h2>${projects}</h2>
@@ -202,16 +207,18 @@ ${(en
 </main>
 <dialog aria-label="${t("Студия частиц", "Particle studio")}">
 <div class="studio-head"><small><span id="points">65 536</span> ${t("частиц", "particles")} <span id="fps" aria-hidden="true"></span></small>
+<small class="hint">${t("Вращайте мышью или стрелками", "Drag or use arrow keys to rotate")}</small>
 <button id="close" aria-label="${t("Свернуть", "Close")}">${icon("M5 5l14 14M5 19 19 5")}</button></div>
 <div class="tools">
 <div class="colors" role="group" aria-label="${t("Цвет", "Color")}">
-${[t("Лёд", "Ice"), t("Пламя", "Flame"), t("Сирень", "Lilac")].map((color, i) => `<button aria-label="${color}" aria-pressed="${!i}"></button>`).join("")}
+${[t("Пламя", "Flame"), t("Лёд", "Ice"), t("Сирень", "Lilac")].map((color, i) => `<button aria-label="${color}" aria-pressed="${!i}"></button>`).join("")}
 </div>
 <label>${t("Скорость", "Speed")}<input type="range" min="0.25" max="2" step=".25" value="1"></label>
 <button id="reset">${icon("M3 4v6h6M3 10a9 9 0 1 1 1 7")}${t("Сбросить", "Reset")}</button>
 </div>
 </dialog>
 <footer class="wrap" id="contact">
+<div class="sunrise" aria-hidden="true"></div>
 <h2>${contact}</h2><div><a class="email" href="mailto:${email}">${email}${arrow}</a>
 <div class="links">${link("https://t.me/Krestnikov", "Telegram")}${link("https://github.com/Rai220", "GitHub")}${link("https://www.linkedin.com/in/rai220/", "LinkedIn")}${link("https://habr.com/ru/users/Rai220/", "Habr")}</div></div>
 <div class="bottom"><a href="/">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Наверх", "Top")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>

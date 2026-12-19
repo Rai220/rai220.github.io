@@ -4,6 +4,7 @@ import {
   readdir,
   mkdir,
   copyFile,
+  cp,
 } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { build, transform } from "esbuild";
@@ -40,6 +41,7 @@ const bundled = await build({
   write: false,
   format: "iife",
   target: "es2020",
+  charset: "utf8",
 });
 const js = await asset(bundled.outputFiles[0].text, "js");
 const css = await asset(
@@ -47,6 +49,7 @@ const css = await asset(
   "css",
 );
 await copyFile("demo/mark.svg", root + "/mark.svg");
+await cp("demo/assets", root + "/assets", { recursive: true });
 for (const lang of ["ru", "en"] as const) {
   await writeFile(
     root + (lang === "ru" ? "/" : "/en/") + "index.html",

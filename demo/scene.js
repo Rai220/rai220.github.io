@@ -1,19 +1,17 @@
-import "./ui.js";
+import { select } from "./ui.js";
+import "./stars.js";
 
 function init() {
-  // A small point renderer. Three projections share particle IDs so even a
+  // A small point renderer. Four projections share particle IDs so even a
   // transition interrupted halfway can turn smoothly towards the next surface.
-  const canvas = document.querySelector("canvas");
-  const ctx = canvas.getContext("2d", { alpha: false });
-  const halo = document.createElement("canvas");
-  halo.className = "halo";
-  halo.setAttribute("aria-hidden", "true");
-  canvas.after(halo);
+  const canvas = select(".stage canvas");
+  const ctx = canvas.getContext("2d");
+  const halo = select(".halo");
   const glow = halo.getContext("2d");
   if (!ctx || !glow || !window.ResizeObserver || !window.IntersectionObserver)
     return;
-  const studio = document.querySelector("dialog");
-  const fps = document.querySelector("#fps");
+  const studio = select("dialog");
+  const fps = select("#fps");
   let samples = 0,
     first = 0,
     speed = 1;
@@ -22,9 +20,9 @@ function init() {
   let thinning = 1,
     frames = 0,
     renderTime = 0;
-  const pointLabel = document.querySelector("#points");
+  const pointLabel = select("#points");
 
-  const { sin, cos, PI, min, max, abs, sqrt } = Math;
+  const { sin, cos, PI, min, max, abs, sqrt, exp } = Math;
   const tau = PI * 2;
   const clamp = (v, a, b) => max(a, min(b, v));
   const count = 65536;
@@ -33,10 +31,20 @@ function init() {
     to = new Float32Array(from.length);
   const lut = new Uint32Array(4096);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const toggle = document.querySelector("#pause");
+  const toggle = select("#pause");
   const figure = canvas.closest("figure");
   const en = document.documentElement.lang === "en";
-  const names = en ? ["Flux", "Orbit", "Vortex"] : ["Поток", "Орбита", "Вихрь"];
+  const names = en
+    ? ["Event horizon", "Flux", "Orbit", "Vortex"]
+    : ["Горизонт событий", "Поток", "Орбита", "Вихрь"];
+  const disk = figure.querySelector(".horizon");
+  const orbits = new Float32Array(from.length);
+  const fire = new Uint32Array(4096);
+  let diskMix = 1,
+    diskFrom = 1,
+    oldTurn,
+    oldTilt;
+
   let current = 0,
     mix = 1,
     running = !motion.matches,
@@ -63,32 +71,42 @@ function init() {
     cursorY = 0,
     focus = 0,
     hover = false;
-  function colors(theme) {
+  function colors(index) {
+    figure.dataset.theme = index;
+
     const rates = [
-      [0.23, 0.88, 2.3],
       [2.4, 0.53, 0.12],
+      [0.23, 0.88, 2.3],
       [0.77, 0.22, 2.3],
-    ][theme];
+    ][index];
     for (let i = 0; i < palette.length; i++) {
       const v = i / 80;
-      const alpha = 115 * (1 - Math.exp(-v * 0.74));
-      const green = 65 + 160 * (1 - Math.exp(-v * 0.4));
+      const alpha = 115 * (1 - exp(-v * 0.74));
+      const green = 65 + 160 * (1 - exp(-v * 0.4));
       palette[i] =
         (alpha << 24) |
-        (theme === 1
+        (index === 0
           ? (25 << 16) | (green << 8) | 255
-          : theme === 2
+          : index === 2
             ? 0xff2080
             : 0xff0000 | (green << 8) | 20);
     }
 
-    // Precompute a tone curve. Dense crossings go from blue to cyan to white.
+    // Precompute the two tone curves. Only the brightest particles go white.
     for (let i = 0; i < lut.length; i++) {
       const x = i / 76;
-      const r = 6 + 249 * (1 - Math.exp(-x * rates[0]));
-      const g = 10 + 245 * (1 - Math.exp(-x * rates[1]));
-      const b = 17 + 238 * (1 - Math.exp(-x * rates[2]));
-      lut[i] = 0xff000000 | (b << 16) | (g << 8) | r;
+      const r = 6 + 249 * (1 - exp(-x * rates[0]));
+      const g = 10 + 245 * (1 - exp(-x * rates[1]));
+      const b = 17 + 238 * (1 - exp(-x * rates[2]));
+      const alpha = 255 * (1 - exp(-x * 1.8));
+      lut[i] = (alpha << 24) | (b << 16) | (g << 8) | r;
+      const hot = 255 * (1 - exp(-x * 0.25));
+      const base = index === 1 ? 0xffe6a4 : 0xffb7e3;
+      const spark =
+        index === 0
+          ? (min(255, 131 + hot) << 16) | (min(255, 193 + hot) << 8) | 255
+          : base;
+      fire[i] = ((230 * (1 - exp(-x * 0.58))) << 24) | spark;
     }
   }
   colors(0);
@@ -96,11 +114,24 @@ function init() {
   // Angle resolution is finer than one projected pixel even on a large canvas.
   const period = 16384;
   const sine = new Float32Array(period);
-  for (let i = 0; i < period; i++) sine[i] = sin((i * tau) / period);
+  const bending = new Float32Array(period);
+  // The inclination and the lens correction depend on angle alone. Cache
+  // both for all particles instead of evaluating powers at render time.
+  for (let i = 0; i < period; i++) {
+    const phi = (i * tau) / period;
+    const z = cos(phi);
+    const offset = 1 - z * 0.9968;
+    const d2 = 1 - 0.9936 * z * z;
+    const correction = 1 - (0.28 * max(0, -z) ** 4) / (1 + 9 * d2);
+    sine[i] = sin(phi);
+    bending[i] = (0.3849 * offset * offset * correction) / d2;
+  }
   const wave = (angle) => sine[(angle * (period / tau)) & (period - 1)];
   const quadrature = (angle) =>
     sine[(angle * (period / tau) + period / 4) & (period - 1)];
 
+  // The plate and the live orbit solver use the same reference radius.
+  // Store orbital phase, radius, angular velocity and thickness per particle.
   function generate(mode) {
     let seed = 123412;
     function random() {
@@ -118,12 +149,25 @@ function init() {
       const u = tau * (dust ? v : (Math.floor(i / 1024) + 0.5) / 64);
       let x, y, z;
       if (mode === 0) {
+        const radius = 1.04 + v * v * 3.58;
+        orbits[j] = (t * period) / tau;
+        orbits[j + 1] = radius;
+        orbits[j + 2] = (3.6 * period) / tau / (radius * sqrt(radius));
+        orbits[j + 3] =
+          (random() - 0.5) *
+          (dust ? 0.88 * rj * rj : 0.057) *
+          (0.65 + radius * 0.55);
+        to[j] = to[j + 1] = to[j + 2] = 0;
+        to[j + 3] = dust ? 20 + random() ** 8 * 620 : 5 + random() * 19;
+        continue;
+      }
+      if (mode === 1) {
         const a = u + 4 * t + 0.36 * quadrature(3 * u);
         const d = 0.579 + 0.165 * quadrature(a) + 0.182 * quadrature(3 * t);
         x = d * quadrature(2 * t);
         y = d * wave(2 * t);
         z = 0.388 * wave(3 * t) + 0.18 * wave(a);
-      } else if (mode === 1) {
+      } else if (mode === 2) {
         const k = u / PI - 1 + 0.1 * wave(5 * t) * (1 - abs(u / PI - 1));
         const r = sqrt(max(0, 1 - k * k));
         const p = 0.79 + 0.046 * wave(5 * t + 9 * k) + 0.035 * wave(u * 6);
@@ -151,6 +195,37 @@ function init() {
     }
   }
 
+  // Approximate the direct lensed image of an inclined Keplerian disk.
+  // A compact correction near superior conjunction fits the ray-traced arc.
+  function orbit(target) {
+    const clock = phase + turn * 0.95;
+    const roll = -0.36 + 0.34 * sin(turn * 0.65) + tilt * 0.13;
+    const zoom = 1 + 0.08 * sin(tilt);
+    const size = (min(height, width * 1.05) * 0.2 * zoom) / scale;
+    const a = cos(roll) * size,
+      b = sin(roll) * size;
+    if (turn !== oldTurn || tilt !== oldTilt) {
+      oldTurn = turn;
+      oldTilt = tilt;
+      disk.style.transform =
+        "translate(-50%,-50%) rotate(" +
+        (roll + 0.36) +
+        "rad) scale(" +
+        zoom +
+        ")";
+    }
+    for (let j = 0; j < target.length; j += stride * thinning) {
+      const radius = orbits[j + 1];
+      const phi = (orbits[j] + clock * orbits[j + 2]) & (period - 1);
+      const z = sine[(phi + period / 4) & (period - 1)];
+      const stretch = sqrt(radius * (radius + bending[phi]));
+      const h = sine[phi] * stretch;
+      const v = z * 0.08 * stretch + orbits[j + 3];
+      target[j] = h * a - v * b;
+      target[j + 1] = v * a + h * b;
+      target[j + 2] = z * 0.38;
+    }
+  }
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     const ratio = min(
@@ -180,6 +255,7 @@ function init() {
   }
 
   function draw() {
+    if (current === 0) orbit(to);
     const pitch = 0.37 + 0.24 * sin(phase * 0.79) + tilt;
     const yaw = 0.12 + 0.25 * sin(phase * 0.65) + turn;
     const roll = -0.46 + phase * 0.22;
@@ -190,10 +266,12 @@ function init() {
       e = cos(roll),
       f = sin(roll);
     const t = mix * mix * (3 - 2 * mix);
+    diskMix = diskFrom + ((current === 0 ? 1 : 0) - diskFrom) * t;
     const intensity = (scale * scale * thinning) / 74000;
     const haloWidth = halo.width;
+    const shapeScale = studio.open ? scale : scale * 0.83;
     const drift = sin(phase * 1.46) * 0.18;
-    const lens = focus * 0.32;
+    const lens = focus * (diskMix > 0.5 ? 0.18 : 0.32);
     const lensSize = 15 / (scale * scale);
     const centerX = width * cursorX,
       centerY = height * cursorY;
@@ -201,7 +279,7 @@ function init() {
       const w = cos(i * (tau / 1024) * 3 - phase * 3);
       pulse[i] = 0.84 + 0.18 * w + 0.76 * w ** 8;
     }
-    lightMap.fill(0);
+    if (diskMix !== 1) lightMap.fill(0);
     energy.fill(0);
     // One pass through interleaved position and luminance data. Splat
     // subpixel samples into four neighbors without allocating per point.
@@ -209,13 +287,26 @@ function init() {
       const x = to[j] * t + from[j] * (1 - t);
       const y = to[j + 1] * t + from[j + 1] * (1 - t);
       const z = to[j + 2] * t + from[j + 2] * (1 - t);
-      const h = x * c + z * d + drift * y * z;
-      const depth = z * c - x * d;
-      const k = y * a - depth * b + drift * x * x;
-      const q = y * b + depth * a;
-      const s = scale * (1 + q * 0.13);
-      let px = width * 0.5 + s * (h * e - k * f);
-      let py = height * 0.5 + s * (k * e + h * f);
+      let px, py, q;
+      if (diskMix === 1) {
+        px = width * 0.5 + scale * x;
+        py = height * 0.5 + scale * y;
+        q = z;
+      } else {
+        const h = x * c + z * d + drift * y * z;
+        const depth = z * c - x * d;
+        const k = y * a - depth * b + drift * x * x;
+        q = y * b + depth * a;
+        const s = shapeScale * (1 + q * 0.13);
+        px =
+          width * 0.5 +
+          s * (h * e - k * f) * (1 - diskMix) +
+          scale * x * diskMix;
+        py =
+          height * 0.5 +
+          s * (k * e + h * f) * (1 - diskMix) +
+          scale * y * diskMix;
+      }
       if (lens > 0.001) {
         const rx = px - centerX,
           ry = py - centerY;
@@ -227,12 +318,23 @@ function init() {
         iy = py | 0;
       if (ix < 1 || iy < 1 || ix >= width - 2 || iy >= height - 2) continue;
       const p = iy * width + ix;
+      // Fade samples on the CPU. A CSS mask here would also repeatedly
+      // composite the large transparent corners of both canvases.
+      const fade =
+        diskMix === 1
+          ? clamp((px / width - 0.18) * 4.5, 0, 1)
+          : min(
+              1,
+              8 * (0.25 - (px / width - 0.5) ** 2 - (py / height - 0.5) ** 2),
+            );
+      if (fade <= 0) continue;
       const l =
-        to[j + 3] *
+        fade *
+        (to[j + 3] * t + from[j + 3] * (1 - t)) *
         intensity *
         max(0.1, 1.18 + q * 1.08) *
         pulse[(j >> 2) & 1023];
-      lightMap[(iy >> 3) * haloWidth + (ix >> 3)] += l;
+      if (diskMix !== 1) lightMap[(iy >> 3) * haloWidth + (ix >> 3)] += l;
       const dx = px - ix,
         dy = py - iy;
       const top = l * (1 - dy),
@@ -242,8 +344,11 @@ function init() {
       energy[p + width] += bottom * (1 - dx);
       energy[p + width + 1] += bottom * dx;
     }
+    const tones = diskMix > 0.5 ? fire : lut;
     for (let i = 0; i < pixels.length; i++)
-      pixels[i] = lut[min(4095, energy[i])];
+      pixels[i] = tones[min(4095, energy[i])];
+    ctx.putImageData(buffer, 0, 0);
+    if (diskMix === 1) return;
     // Two separable binomial filters on the 1/8-size light grid.
     for (let pass = 0; pass < 2; pass++) {
       for (let j = 0; j < lightMap.length; j += haloWidth) {
@@ -267,7 +372,7 @@ function init() {
     }
     for (let i = 0; i < glowPixels.length; i++)
       glowPixels[i] = palette[min(1023, lightMap[i] * 0.012) | 0];
-    ctx.putImageData(buffer, 0, 0);
+
     glow.putImageData(glowBuffer, 0, 0);
   }
   function request() {
@@ -282,10 +387,10 @@ function init() {
     if (running && !drag) {
       phase += dt * 0.46 * speed;
       turn += velocity * dt;
-      velocity *= Math.exp(-3 * dt);
+      velocity *= exp(-3 * dt);
     }
     focus +=
-      ((hover && !drag && running ? 1 : 0) - focus) * (1 - Math.exp(-10 * dt));
+      ((hover && !drag && running ? 1 : 0) - focus) * (1 - exp(-10 * dt));
     mix = min(1, mix + dt * 1.1);
     const start = performance.now();
     draw();
@@ -315,11 +420,12 @@ function init() {
   function change(step) {
     const t = mix * mix * (3 - 2 * mix);
     for (let i = 0; i < to.length; i++) from[i] += (to[i] - from[i]) * t;
+    diskFrom = diskMix;
     current = (current + step + names.length) % names.length;
+    figure.classList.toggle("gravity", current === 0);
     generate(current);
     mix = motion.matches || !running ? 1 : 0;
-    document.querySelector("#mode").textContent =
-      "0" + (current + 1) + "  /  " + names[current];
+    select("#mode").textContent = "0" + (current + 1) + "   " + names[current];
     request();
   }
   function play(value) {
@@ -338,8 +444,8 @@ function init() {
     }
     request();
   }
-  document.querySelector("#prev").onclick = () => change(-1);
-  document.querySelector("#next").onclick = () => change(1);
+  select("#prev").onclick = () => change(-1);
+  select("#next").onclick = () => change(1);
   toggle.onclick = () => play(!running);
   motion.addEventListener("change", () => play(!motion.matches));
   canvas.onpointerdown = (event) => {
@@ -413,8 +519,8 @@ function init() {
     request();
   });
   const home = figure.parentNode;
-  const zoom = document.querySelector("#zoom");
-  const close = document.querySelector("#close");
+  const zoom = select("#zoom");
+  const close = select("#close");
   zoom.onclick = () => {
     studio.insertBefore(figure, studio.querySelector(".tools"));
     studio.showModal();
@@ -438,7 +544,7 @@ function init() {
     };
   const slider = studio.querySelector("input");
   slider.oninput = () => (speed = slider.valueAsNumber);
-  document.querySelector("#reset").onclick = () => {
+  select("#reset").onclick = () => {
     if (current !== 0) change(-current);
     slider.value = speed = 1;
     turn = tilt = velocity = phase = 0;

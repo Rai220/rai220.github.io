@@ -1,11 +1,12 @@
+export const select = (selector) => document.querySelector(selector);
 document.documentElement.classList.add("js");
-const language = document.querySelector(".language");
+const language = select(".language");
 function updateLanguageLink() {
   language.hash = location.hash;
 }
 updateLanguageLink();
 window.addEventListener("hashchange", updateLanguageLink);
-const menu = document.querySelector("#menu");
+const menu = select("#menu");
 function closeMenu() {
   menu.setAttribute("aria-expanded", "false");
 }
@@ -23,7 +24,7 @@ document.addEventListener("keydown", (event) => {
     menu.focus();
   }
 });
-document.querySelector("header").onfocusout = (event) => {
+select("header").onfocusout = (event) => {
   if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
 };
 const buttons = document.querySelectorAll(".filters button");
@@ -36,12 +37,12 @@ function filter(selected) {
 }
 for (const button of buttons) button.onclick = () => filter(button);
 filter(buttons[0]);
-const paper = document.querySelector("#research");
+const paper = select("#research");
 function expand() {
   if (location.hash === "#research") paper.open = true;
 }
-document.querySelector('nav [href="#research"]').onclick = () =>
-  (paper.open = true);
+for (const link of document.querySelectorAll('[href="#research"]'))
+  link.onclick = () => (paper.open = true);
 window.addEventListener("hashchange", expand);
 expand();
 for (const project of document.querySelectorAll(".project")) {

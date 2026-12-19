@@ -47,3 +47,12 @@ The experimental [Russian](https://krestnikov.org/demo/) and [English](https://k
 Run `npm run build` and `npm start` to preview the generated pages on port 5000. After the first build, `npx tsx scripts/build-demo.ts` rebuilds just the preview. The standalone generator reuses the font files in the production output and the bilingual data in `shared/portfolio.ts`. Its markup and styling live in `demo/`.
 
 Drag the canvas or use arrow keys to rotate. Home resets the angle. The expand button opens a particle studio with a color selector, speed slider and frame rate display. Escape returns to the profile. The renderer uses typed arrays, an eighth-resolution glow layer and a single animation loop that stops when the canvas is offscreen. Reduced motion starts the scene paused.
+
+The opening scene layers live particles over a ray-traced accretion disk. The particle renderer shares the disk's inclination, angle and scale. The browser uses a table of angular corrections to project the orbits. The background stars are redrawn only on resize. The italic Cormorant Garamond subsets in `demo/assets/` ship with their SIL Open Font License.
+
+The regular build copies the precomputed WebP. To regenerate it locally with a C++17 compiler, OpenMP and libwebp development headers, run the following from the repository root.
+
+```sh
+g++ -std=c++17 -Ofast -fopenmp scripts/render-horizon.cpp -lwebp -o /tmp/render-horizon
+/tmp/render-horizon > /tmp/horizon.webp && cp /tmp/horizon.webp demo/assets/horizon.webp
+```

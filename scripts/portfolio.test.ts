@@ -48,6 +48,9 @@ test("Demo is isolated, self-contained and usable before its script loads", asyn
     const html = await readFile(base + path + "index.html", "utf8");
     assert.ok(html.includes('name="robots" content="noindex,nofollow"'));
     assert.ok(html.includes(paper.title));
+    assert.ok(html.includes('href="' + paper.url + '"'));
+    assert.ok(html.includes('src="/demo/assets/horizon.webp"'));
+    assert.ok(html.includes('href="mailto:'));
     for (const { url } of portfolio.ru.projects)
       assert.ok(html.includes('href="' + url + '"'));
     const sources = Array.from(
@@ -62,9 +65,25 @@ test("Demo is isolated, self-contained and usable before its script loads", asyn
       "Keep the native JS bundle under 10 KiB before compression",
     );
     for (const [, asset] of html.matchAll(
-      /(?:href|src)="(\/demo\/[^"]+\.(?:svg|css))"/g,
+      /(?:href|src)="(\/demo\/[^"]+\.(?:svg|css|webp))"/g,
     )) {
-      assert.ok((await readFile(base + asset)).length > 0);
+      const contents = await readFile(base + asset);
+      assert.ok(contents.length > 0, asset);
+      if (asset.endsWith(".css")) {
+        const fonts = Array.from(
+          contents.toString().matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g),
+          (match) => match[1],
+        );
+        assert.ok(fonts.length > 0);
+        for (const font of fonts) {
+          assert.ok(font.startsWith("/"), font);
+          assert.equal(
+            (await readFile(base + font)).toString("ascii", 0, 4),
+            "wOF2",
+            font,
+          );
+        }
+      }
     }
     const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
     assert.equal(ids.length, new Set(ids).size);
