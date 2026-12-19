@@ -39,3 +39,36 @@ test("Static HTML contains the research links and all navigation targets", async
     assert.ok(html.includes('id="' + id + '"'), id);
   }
 });
+
+test("Demo is isolated, self-contained and usable before its script loads", async () => {
+  const base = "dist/public";
+  const home = await readFile(base + "/index.html", "utf8");
+  assert.ok(!home.includes('"/demo/'));
+  for (const path of ["/demo/", "/demo/en/"]) {
+    const html = await readFile(base + path + "index.html", "utf8");
+    assert.ok(html.includes('name="robots" content="noindex,nofollow"'));
+    assert.ok(html.includes(paper.title));
+    for (const { url } of portfolio.ru.projects)
+      assert.ok(html.includes('href="' + url + '"'));
+    const sources = Array.from(
+      html.matchAll(/<script[^>]+src="([^"]+)"/g),
+      (m) => m[1],
+    );
+    assert.equal(sources.length, 1);
+    assert.match(sources[0], /^\/demo\/demo-[0-9a-f]+\.js$/);
+    const script = await readFile(base + sources[0]);
+    assert.ok(
+      script.length < 10240,
+      "Keep the native JS bundle under 10 KiB before compression",
+    );
+    for (const [, asset] of html.matchAll(
+      /(?:href|src)="(\/demo\/[^"]+\.(?:svg|css))"/g,
+    )) {
+      assert.ok((await readFile(base + asset)).length > 0);
+    }
+    const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
+    assert.equal(ids.length, new Set(ids).size);
+    for (const [, id] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g))
+      assert.ok(ids.includes(id), id);
+  }
+});
