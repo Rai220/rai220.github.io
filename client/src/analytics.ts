@@ -1,18 +1,7 @@
-import { createRoot, hydrateRoot } from "react-dom/client";
-import App from "./App";
-import "./index.css";
-
-const root = document.getElementById("root")!;
 if (
-  root.querySelector("#top") &&
-  ["/", "/index.html"].includes(location.pathname)
+  location.hostname === "krestnikov.org" ||
+  location.hostname === "www.krestnikov.org"
 ) {
-  hydrateRoot(root, <App />);
-} else {
-  createRoot(root).render(<App />);
-}
-
-if (import.meta.env.PROD) {
   const id = "G-RY8EJ63KRL";
   const script = document.createElement("script");
   script.async = true;
@@ -29,7 +18,12 @@ if (import.meta.env.PROD) {
     (event) => {
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest("a");
-      if (link?.hash === "#contact") {
+      if (link?.matches(".language")) {
+        gtag("event", "language_switch", {
+          from: document.documentElement.lang,
+          to: link.lang,
+        });
+      } else if (link?.hash === "#contact") {
         gtag("event", "cta_hero_click");
       } else if (link?.closest("#services")) {
         gtag("event", "cta_services_click");
@@ -39,15 +33,10 @@ if (import.meta.env.PROD) {
           project: link.querySelector("h3")?.textContent,
         });
       }
-      const button = event.target.closest<HTMLButtonElement>("button[lang]");
-      if (button && button.lang !== document.documentElement.lang) {
-        gtag("event", "language_switch", {
-          from: document.documentElement.lang,
-          to: button.lang,
-        });
-      }
     },
     true,
   );
-  document.head.append(script);
+  window.addEventListener("load", () => document.head.append(script), {
+    once: true,
+  });
 }

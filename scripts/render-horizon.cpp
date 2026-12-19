@@ -1,4 +1,4 @@
-// Offline artwork for /demo/. The site only loads the encoded WebP.
+// Offline artwork for the portfolio. The site only loads the encoded WebP.
 // Build instructions are in README.md.
 
 #include <algorithm>

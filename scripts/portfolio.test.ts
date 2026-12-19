@@ -29,27 +29,56 @@ test("GitHub Pages ships the same content as the Express API", async () => {
   }
 });
 
-test("Static HTML contains the research links and all navigation targets", async () => {
-  const html = await readFile("dist/public/index.html", "utf8");
-  for (const link of [paper.url, paper.review, paper.arxiv, paper.talk]) {
-    assert.ok(html.includes('href="' + link + '"'), link);
-  }
-  assert.ok(html.includes(paper.title));
-  for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) {
-    assert.ok(html.includes('id="' + id + '"'), id);
+const base = "dist/public";
+
+test("The two public pages have their own URL, language, metadata and share card", async () => {
+  for (const lang of ["ru", "en"] as const) {
+    const path = lang === "ru" ? "/" : "/en/";
+    const html = await readFile(base + path + "index.html", "utf8");
+    assert.ok(html.includes(`<html lang="${lang}">`));
+    assert.ok(
+      html.includes(`rel="canonical" href="https://krestnikov.org${path}"`),
+    );
+    assert.ok(!html.includes("noindex"));
+    assert.ok(!html.includes('"/demo/'));
+    assert.ok(html.includes("G-RY8EJ63KRL"));
+    assert.ok(html.includes('type="application/ld+json"'));
+    const cover = "/horizon-" + lang + ".jpg";
+    assert.ok(html.includes("https://krestnikov.org" + cover));
+    assert.ok((await readFile(base + cover)).length > 0);
+    for (const id of [
+      "impact",
+      "content",
+      "services",
+      "projects",
+      "contact",
+      "research",
+    ])
+      assert.ok(html.includes('id="' + id + '"'), id);
+    for (const link of [paper.url, paper.review, paper.arxiv, paper.talk]) {
+      assert.ok(html.includes('href="' + link + '"'), link);
+    }
+    const preview = await readFile(
+      base + "/demo" + path + "index.html",
+      "utf8",
+    );
+    assert.ok(preview.includes('name="robots" content="noindex,nofollow"'));
+    assert.ok(!preview.includes("googletagmanager"));
+    assert.ok(
+      preview.includes(`rel="canonical" href="https://krestnikov.org${path}"`),
+    );
+    assert.equal(
+      preview.split("<body")[1].replaceAll('href="/demo/', 'href="/'),
+      html.split("<body")[1],
+    );
   }
 });
 
-test("Demo is isolated, self-contained and usable before its script loads", async () => {
-  const base = "dist/public";
-  const home = await readFile(base + "/index.html", "utf8");
-  assert.ok(!home.includes('"/demo/'));
-  for (const path of ["/demo/", "/demo/en/"]) {
+test("All portfolio URLs serve the native scene and working static links", async () => {
+  for (const path of ["/", "/en/", "/demo/", "/demo/en/"]) {
     const html = await readFile(base + path + "index.html", "utf8");
-    assert.ok(html.includes('name="robots" content="noindex,nofollow"'));
     assert.ok(html.includes(paper.title));
-    assert.ok(html.includes('href="' + paper.url + '"'));
-    assert.ok(html.includes('src="/demo/assets/horizon.webp"'));
+    assert.ok(html.includes('src="/assets/horizon.webp"'));
     assert.ok(html.includes('href="mailto:'));
     for (const { url } of portfolio.ru.projects)
       assert.ok(html.includes('href="' + url + '"'));
@@ -58,14 +87,14 @@ test("Demo is isolated, self-contained and usable before its script loads", asyn
       (m) => m[1],
     );
     assert.equal(sources.length, 1);
-    assert.match(sources[0], /^\/demo\/demo-[0-9a-f]+\.js$/);
+    assert.match(sources[0], /^\/assets\/index-[\w-]+\.js$/);
     const script = await readFile(base + sources[0]);
     assert.ok(
       script.length < 10240,
       "Keep the native JS bundle under 10 KiB before compression",
     );
     for (const [, asset] of html.matchAll(
-      /(?:href|src)="(\/demo\/[^"]+\.(?:svg|css|webp))"/g,
+      /(?:href|src)="(\/[^"]+\.(?:svg|css|webp))"/g,
     )) {
       const contents = await readFile(base + asset);
       assert.ok(contents.length > 0, asset);

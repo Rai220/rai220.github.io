@@ -1,7 +1,7 @@
 # Portfolio design
 
-Keep the introduction, trefoil and NeurIPS feature as the main visual sequence. The rest of the page uses plain text and dividers, with a two-column layout for section labels and content on wide screens.
+The hero pairs a two-line name with an interactive light ring. Keep the copy, projects and contact links readable on the first screen. The NeurIPS feature follows the hero. Wider screens use two columns for section titles and content.
 
-Use the variables in `client/src/index.css` for the warm paper, ink, divider and orange accent. Reserve orange for the illustration, small details and key highlights. Use dark text on light backgrounds for body copy. Inter is self-hosted with Cyrillic and Latin fonts. Use monospace for short figure captions, dates and metadata.
+Use the warm highlights and dark background defined in `client/src/style.css`. Inter and italic Cormorant Garamond are served locally with Latin and Cyrillic subsets. Use monospace for short captions, dates and metadata.
 
-Keep the canvas idle until the visitor interacts with it. Preserve vertical scrolling on touch devices, keyboard controls for rotation and the reduced-motion preference. Check both languages, compact laptop heights and mobile widths down to 320 CSS pixels.
+Keep the disk visible while JavaScript loads. Pause the animation offscreen and in hidden tabs. Respect reduced motion, touch scrolling and keyboard controls. Check both languages, compact laptop heights and mobile widths down to 320 CSS pixels.

@@ -35,11 +35,24 @@ function waves() {
   return `<svg class="waves" viewBox="0 0 440 190" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="url(#wave)" stroke-width="1.1"><defs><linearGradient id="wave" x2=".92" y2=".63"><stop stop-color="#813920"/><stop offset=".36" stop-color="#ffb467"/><stop offset=".6" stop-color="#ffa65c"/><stop offset=".84" stop-color="#ee6720"/><stop offset="1" stop-color="#fdb871"/></linearGradient></defs><g>${Array.from({ length: 44 }, (_, i) => `<path d="M-15 ${168 - i * 2} C150 ${242 - i * 5} 145 ${-149 + i * 7} 263 ${58 + i * 3} S410 ${230 - i * 7} 500 48"/>`).join("")}</g></svg>`;
 }
 
-export function page(lang: Language, css: string, js: string) {
+const site = "https://krestnikov.org";
+const names = { ru: "Константин Крестников", en: "Konstantin Krestnikov" };
+
+export function page(shell: string, path: string, analytics = "") {
+  const preview = path.startsWith("/demo/") || path === "/demo";
+  const lang: Language = /\/en(?:\/index\.html|\/)?$/.test(path) ? "en" : "ru";
+  const base = preview ? "/demo/" : "/";
+  const home = lang === "en" ? "/en/" : "/";
+  if (
+    !shell.includes("<!-- metadata -->") ||
+    !shell.includes("<!-- portfolio -->")
+  ) {
+    throw Error("Missing portfolio template placeholders");
+  }
   const en = lang === "en";
   const t = (ru: string, eng: string) => (en ? eng : ru);
   const data = portfolio[lang];
-  const name = t("Константин Крестников", "Konstantin Krestnikov");
+  const name = names[lang];
   const bio = t(
     "Создаю ИИ-агентов и обучаю языковые модели. Пишу код, выступаю на конференциях и веду канал RoboFuture.",
     "I build AI agents and train language models. I write code, speak at conferences and share my experiments on RoboFuture.",
@@ -60,27 +73,53 @@ export function page(lang: Language, css: string, js: string) {
     (item, i) =>
       `<a class="project" href="${escape(item.url)}">${signature(i)}<small>${escape(item.tech.slice(0, 2).join(" / "))}</small>${arrow}<h3>${escape(item.title)}</h3><p>${escape(item.description)}</p></a>`,
   );
-  return `<!doctype html>
-<html lang="${lang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#08080a">
-<meta name="description" content="${bio}">
-<title>${name} · AI Engineer &amp; Evangelist</title>
-<link rel="alternate" hreflang="ru" href="/demo/">
-<link rel="alternate" hreflang="en" href="/demo/en/">
-<link rel="icon" href="/demo/mark.svg">
-<link rel="preload" as="image" href="/demo/assets/horizon.webp">
-<link rel="stylesheet" href="/demo/${css}">
-<script defer src="/demo/${js}"></script>
-</head>
-<body id="top">
-<header class="wrap">
-<a class="logo" href="#top" aria-label="${name}"><img src="/demo/mark.svg" width="56" height="38" alt="KK"></a>
+  const profile = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name,
+    alternateName: [en ? names.ru : names.en, "Rai220"],
+    jobTitle: "AI Engineer and Evangelist",
+    knowsAbout: ["AI agents", "Language models", "Machine learning"],
+    url: site + "/",
+    sameAs: [
+      "https://github.com/Rai220",
+      "https://habr.com/ru/users/Rai220/",
+      "https://www.youtube.com/@robofuture",
+      "https://t.me/robofuture",
+      "https://www.linkedin.com/in/rai220/",
+    ],
+  };
+  const title =
+    name + t(" — AI-инженер и евангелист", " — AI Engineer & Evangelist");
+  const description =
+    name +
+    t(
+      " (Rai220). Создаю ИИ-агентов, обучаю языковые модели и веду RoboFuture. Автор статьи на NeurIPS 2026. Проекты, доклады и сотрудничество.",
+      " (Rai220). I build AI agents, train language models and run RoboFuture. NeurIPS 2026 author. Projects, talks and collaboration.",
+    );
+  const metadata = `
+<title>${escape(title)}</title>
+<meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${site}${home}">
+<link rel="alternate" hreflang="ru" href="${site}/">
+<link rel="alternate" hreflang="en" href="${site}/en/">
+<link rel="alternate" hreflang="x-default" href="${site}/">
+<meta property="og:title" content="${name} · AI Engineer (IC) &amp; Evangelist">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="${site}${home}">
+<meta property="og:locale" content="${t("ru_RU", "en_US")}">
+<meta property="og:image" content="${site}/horizon-${lang}.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${name} · AI Engineer (IC) &amp; Evangelist · NeurIPS 2026">
+<meta name="twitter:card" content="summary_large_image">
+${preview ? '<meta name="robots" content="noindex,nofollow">' : `<script type="application/ld+json">${JSON.stringify(profile)}</script>`}
+${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
+  const body = `<header class="wrap">
+<a class="logo" href="#top" aria-label="${name}"><img src="/mark.svg" width="56" height="38" alt="KK"></a>
 <div class="actions">
-<a class="language" lang="${en ? "ru" : "en"}" href="${en ? "/demo/" : "/demo/en/"}" aria-label="${t("EN · English", "RU · Русский")}">${globe}${en ? "RU" : "EN"}</a>
+<a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${globe}${en ? "RU" : "EN"}</a>
 <a class="cta" href="#contact">${contact}${arrow}</a>
 <button id="menu" aria-controls="nav" aria-expanded="false" aria-label="${t("Меню", "Menu")}">${icon("M3 8h18M3 16h18")}</button>
 </div>
@@ -105,7 +144,7 @@ export function page(lang: Language, css: string, js: string) {
 </div>
 <figure class="gravity">
 <div class="stage">
-<div class="plate"><img class="horizon" alt="" src="/demo/assets/horizon.webp" width="2160" height="1080" fetchpriority="high"></div>
+<div class="plate"><img class="horizon" alt="" src="/assets/horizon.webp" width="2160" height="1080" fetchpriority="high"></div>
 <canvas tabindex="0" aria-label="${t("Космическая сцена. Вращайте перетаскиванием или стрелками клавиатуры. Home сбрасывает поворот.", "Cosmic scene. Drag or use arrow keys to rotate. Home resets rotation.")}"></canvas>
 <canvas class="halo" aria-hidden="true"></canvas>
 </div>
@@ -129,6 +168,7 @@ export function page(lang: Language, css: string, js: string) {
 <div class="links">${link(paper.url, t("Постер NeurIPS", "NeurIPS poster"))}${link(paper.arxiv, "arXiv")}${link(paper.review, "OpenReview")}${link(paper.talk, t("Доклад", "Talk (RU)"))}</div>
 </div>
 </details>
+<div id="impact"></div>
 <section id="about">
 <h2>${about}</h2>
 <div class="bio">
@@ -141,6 +181,7 @@ export function page(lang: Language, css: string, js: string) {
 <div><div class="grid">${projectCards.slice(0, 4).join("")}</div>
 <details class="more"><summary>${icon("M5 12h14M12 5v14")}<span>${t("Все проекты", "All projects")} (${projectCards.length})</span><span>${t("Свернуть", "Show less")}</span></summary><div class="grid">${projectCards.slice(4).join("")}</div></details></div>
 </section>
+<div id="content"></div>
 <section id="media"><h2>${media}</h2>
 <div>
 <p>${t("В RoboFuture показываю, как дать агенту память, проверить качество его кода и научить его работать с инструментами. В докладе «Сжатие приводит к истине?» рассказываю об экспериментах для NeurIPS.", "On RoboFuture I show how to give agents memory, test their code and teach them to use tools. In my talk on compression and truth, I walk through the experiments behind my NeurIPS paper.")}</p>
@@ -221,7 +262,10 @@ ${[t("Пламя", "Flame"), t("Лёд", "Ice"), t("Сирень", "Lilac")].map
 <div class="sunrise" aria-hidden="true"></div>
 <h2>${contact}</h2><div><a class="email" href="mailto:${email}">${email}${arrow}</a>
 <div class="links">${link("https://t.me/Krestnikov", "Telegram")}${link("https://github.com/Rai220", "GitHub")}${link("https://www.linkedin.com/in/rai220/", "LinkedIn")}${link("https://habr.com/ru/users/Rai220/", "Habr")}</div></div>
-<div class="bottom"><a href="/">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Наверх", "Top")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>
-</footer>
-</body></html>`;
+<div class="bottom"><a href="${home}">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Наверх", "Top")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>
+</footer>`;
+  return shell
+    .replace('<html lang="ru">', `<html lang="${lang}">`)
+    .replace("<!-- metadata -->", () => metadata)
+    .replace("<!-- portfolio -->", () => body);
 }
