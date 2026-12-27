@@ -89,29 +89,36 @@ void main() {
       float calm = uCalmK.x * smoothstep(1., .25, length(c)) * step(0., gl_Position.w);
       // The road of light below the sun, and the glare around it.
       float road = az / (.055 + .30 * low); road = exp(-road * road) * step(0., uDisc.y);
-      float glare = exp(-6. * sqrt(max(0., 2. - 2. * dot(v, uDisc.xyz))));
-      vBody = mix(vBody, vRim, glare * .75);
-      vTop = mix(vTop * (1. - .34 * calm), vRim, max(glare * .6, road * .25));
-      vBody = mix(vBody * (1. - .34 * calm), mix(vBody, vRim, .3), road * .55);
-      vRim = mix(vRim, vec3(1., .91, .68), road * .65);
+      float glare = exp(-7. * sqrt(max(0., 2. - 2. * dot(v, uDisc.xyz))));
+      // Low sunlight only reaches the crest. The underside catches cool light from the valley.
+      float crest = smoothstep(.12, .86, q.y), near = 1. - smoothstep(330., 2100., d);
+      vec3 blue = mix(vec3(1.), vec3(.40, .59, .83), near * (1. - crest * .91));
+      vBody = mix(vBody * blue * (1. - .34 * calm), vRim, .48 * glare + road * .12);
+      vTop = mix(vTop * blue * (1. - .34 * calm), vRim, max(glare * .55, road * .25));
+      vRim = mix(vRim, vec3(1., .86, .55), road * .5) * vec3(1.15, 1.04, .93);
       // Which flank faces the light, and how directly the light comes through from behind.
       float k = clamp(right * 3.2, -1., 1.) * aShape.z, through = (.5 + .55 * exp(-abs(az) * 3.6) + .85 * road) * (1. - .75 * calm) * aMove.z;
-      through *= mix(.3, 1., blocked(p, uBlock[0], uBlockZ.x, uBlockZ.z) * blocked(p, uBlock[1], uBlockZ.y, uBlockZ.w)) * uStage.z;
+      through *= mix(.3, 1., blocked(p, uBlock[0], uBlockZ.x, uBlockZ.z) * blocked(p, uBlock[1], uBlockZ.y, uBlockZ.w)) * uStage.z * (.95 + .95 * crest);
       vMix = vec4((.5 + .5 * k) * through, (.5 - .5 * k) * through, .6 * (1. - .62 * calm), 0.);
     } else {
       vec3 deep = shown(deepShade(v)), far = mix(vapourTop(v, d * 1.1), vRim, .16);
       vBody = mix(mix(mix(deep, softShade(v), .55), vBody, .32 + aMove.z * .6), deep * .62, aMove.w);
       vTop = mix(vRim, far, aMove.z); vRim = mix(vapourTop(v, d * .62), far, aMove.z); vBody = mix(vBody, far, aMove.z);
+      hazy = max(hazy, .31 * (1. - smoothstep(.05, .64, q.y)));
       vMix = vec4(1., .9 * (1. - aMove.z) * (1. - white), uStage.z, 1.);
     }
-    air = shown(air); fog = shown(fog);
-    vBody = mix(vBody, air, hazy); vRim = mix(vRim, air, hazy); vTop = mix(vTop, air, hazy);
+    // All three colours pass through the same air. Interpolate the two
+    // differences directly, saving the subtractions on every overlapping puff.
+    float clear = (1. - hazy) * (1. - white);
+    vRim = (vRim - vBody) * clear; vTop = (vTop - vBody) * clear;
+    vBody = mix(vBody, shown(air), hazy); fog = shown(fog);
   } else {
     vBody = cloudDim(v); vRim = cloudLit(v); vTop = air;
     float k = clamp(right * 1.6, -1., 1.) * aShape.z, through = .62 + .75 * pow(max(0., dot(v, uDisc.xyz)), 9.);
     vMix = vec4((.5 + .5 * k) * through, (.5 - .5 * k) * through, .5 + .3 * uSun.y, hazy);
+    vRim = mix(vRim, fog, white); vTop = mix(vTop, fog, white);
   }
-  vBody = mix(vBody, fog, white); vRim = mix(vRim, fog, white); vTop = mix(vTop, fog, white);
+  vBody = mix(vBody, fog, white);
   // Thin out what comes close enough to brush the lens, and what has drowned in the white.
   vAlpha = aShape.w * uGroup.w * whole * smoothstep(6., 60., d) * (1. - smoothstep(.7, 1., white));
 }`;
@@ -123,9 +130,11 @@ void main() {
   if (uStage.y > .5) {
     // The first channel of a peak is folded: below the middle it is darker than the rock, above it sees the sky.
     float low = max(0., a.a - a.r * 2.) * vMix.w, high = mix(a.r, max(0., a.r * 2. - a.a), vMix.w);
-    vec3 c = vBody * (a.a - low * vMix.y) + (vRim - vBody) * (high * vMix.x + a.b * vMix.y) + (vTop - vBody) * a.g * vMix.z;
+    vec3 c = vBody * (a.a - low * vMix.y) + vRim * (high * vMix.x + a.b * vMix.y) + vTop * a.g * vMix.z;
     c = first(mix(c, vTint * a.a, veiled())) + (grain(gl_FragCoord.xy) - .5) / 180. * a.a;
-    color = vec4(c, a.a) * vAlpha;
+    // Only the near ridges touch the bottom of the atlas. Lose their feet
+    // in the mist even when the drifting banks leave a gap.
+    color = vec4(c, a.a) * (vAlpha * smoothstep(.008, .072, vUV.y));
   } else {
     vec3 l = a.rgb / max(a.a, .004);
     vec3 c = vBody + (vRim - vBody) * (min(1., l.r * vMix.x + l.b * vMix.y) + (1. - vMix.x * l.r) * .42 * l.g * vMix.z);
@@ -208,11 +217,11 @@ export class Bank {
     });
     if (fixed) rows.sort((a, b) => a[2] - b[2]);
     this.data = new Float32Array(rows.flat());
-    this.sorted = new Float32Array(this.data.length);
-    this.order = puffs.map((_, i) => i);
+    this.sorted = fixed ? this.data : new Float32Array(this.data.length);
+    this.order = fixed ? [] : puffs.map((_, i) => i);
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
-    this.store = buffer(gl, this.data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+    this.store = buffer(gl, this.data, gl.ARRAY_BUFFER, fixed ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW);
     for (const at of [0, 1, 2]) {
       gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, 4, gl.FLOAT, false, FLOATS * 4, at * 16);
@@ -233,6 +242,6 @@ export class Bank {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sorted);
     }
     gl.bindVertexArray(this.vao);
-    gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, 8, this.order.length);
+    gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, 8, d.length / FLOATS);
   }
 }

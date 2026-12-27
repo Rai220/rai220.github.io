@@ -4,10 +4,11 @@ import cloudsUrl from "./clouds.webp?url";
 import { buffer, texture, UNITS, type GL } from "./gl";
 import { F, FRAME_FLOATS } from "./glsl";
 import { Letters } from "./letters";
-import { clamp, floor, invert, lookAt, mat4, mul, norm, PI, perspective, polar, sub, type V3 } from "./math";
+import { clamp, floor, invert, lookAt, mat4, min, mul, norm, PI, perspective, polar, sub, type V3 } from "./math";
 import { N, SKY_SIZE, type Light } from "./mood";
 import { noiseTexture } from "./noise";
 import { Sky } from "./sky";
+import { SEA } from "./summit/picture";
 import { Terrain } from "./terrain";
 
 export interface View {
@@ -186,6 +187,19 @@ export class Engine {
     mul(this.vp, this.vp.slice(), r);
   }
 
+  /** Some GPUs shade even the sky behind the opaque sea, especially with MSAA.
+   * The summit sea extends 6580 m ahead and 120 + 1.25 × distance to each side.
+   * Project a smaller trapezoid and skip only rows completely inside it. */
+  private skyBase([x, , z]: V3, height: number) {
+    const edge = (side: number) => {
+      const [a, bottom, near] = this.project([x + side * 120, SEA - 2, z - 15]),
+        [b, top, far] = this.project([x + side * 7200, SEA - 2, z - 6000]);
+      // At a steep angle or on an ultrawide screen a corner may see past the sea.
+      return near > 1 && far > 1 && side * a > 1.01 && side * b > 1.01 && bottom < -1.01 ? top : -1;
+    };
+    return clamp(floor((1 + min(edge(-1), edge(1))) * height / 2) - 2, 0, height);
+  }
+
   /**
    * Draws the world. With `mirror` it draws the reflection seen in a horizontal surface at that
    * height, leaving out everything below it: render that into a texture first, then use it for water.
@@ -233,7 +247,13 @@ export class Engine {
       this.land.draw(eye, flipped);
       if (!flipped) this.cast.drawShadows(this.lamps[0] !== null);
     }
+    const base = !this.showLand && !target && !flipped ? this.skyBase(eye, h) : 0;
+    if (base) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, base, w, h - base);
+    }
     this.sky.draw(this.inverse, time, f[F.down + 3], (this.grain * w) / this.width);
+    if (base) gl.disable(gl.SCISSOR_TEST);
     for (const { bank, opacity, offset } of this.banks) this.clouds.draw(bank, eye, opacity, offset);
     this.blends.forEach((draw) => draw(flipped));
   }

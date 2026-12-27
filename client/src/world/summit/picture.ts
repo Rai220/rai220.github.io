@@ -35,7 +35,7 @@ export const WIDE: Layout = {
   ],
   peaks: [
     [6, 118, 338, 600, 158, 4300, 0.38, 0], [7, 1360, 336, 520, 158, 4500, 0.38, 0], [8, 412, 336, 340, 130, 2260, 0.12, 0],
-    [9, -76, 462, 540, 277, 1360, 0, 0.25], [10, 1434, 460, 430, 256, 1400, 0, 0.25], [11, 1352, 618, 560, 218, 420, 0.06, 0.62],
+    [9, -76, 462, 540, 277, 1360, 0, 0.25], [10, 1434, 460, 430, 256, 1400, 0, 0.25], [11, 1364, 625, 625, 244, 420, 0.08, 0.50],
     // The far slopes of both, for windows much wider than a screen.
     [9, -430, 460, 580, 236, 1480, 0.03, 0.22, true], [10, 1716, 458, 520, 210, 1520, 0.03, 0.22, true],
   ],
@@ -96,7 +96,7 @@ export function weather(L: Layout, rich: boolean): Puff[] {
       deep = () => EYE[2] - d * (1 + (rnd() - 0.5) * 0.09);
     for (let i = 0; i < n; i++) {
       const wide = 0.7 + rnd() * 0.75, x = -half + (i + rnd() * 0.9) * ((2 * half) / n), h = (max(gap * (2.3 + rnd() * 1.1), 26) / 1250) * d;
-      puff([EYE[0] + x, SEA - h * 0.62, deep()], w * wide, h, pick(2, 3, 2, 3, 0), -0.5 - rnd() * 0.5, 0.85);
+      puff([EYE[0] + x, SEA - h * 0.62, deep()], w * wide * 0.84, h, pick(2, 3, 2, 3, 0), -0.5 - rnd() * 0.5, 0.85);
     }
     for (let i = 0; i < n * 2; i++) {
       const x = -half + rnd() * 2 * half, q = field((x / d) * 5.5 + 9, row * 0.42 + 3);
@@ -127,9 +127,9 @@ export function weather(L: Layout, rich: boolean): Puff[] {
   // Thin veils drift across the letters: that is what puts them kilometres away.
   const veils = L === TALL ? 6 : 9;
   for (let i = 0; i < veils; i++)
-    put((-0.02 + (i * 1.15) / veils + rnd() * 0.05) * L.w, front.foot - (16 + rnd() * 42) * k, 1600 - rnd() * 40, (260 + rnd() * 170) * k, (46 + rnd() * 34) * k, 5, -2.2 - rnd(), 1.1, 0.34 + rnd() * 0.3);
+    put((-0.02 + (i * 1.15) / veils + rnd() * 0.05) * L.w, front.foot - (8 + rnd() * 35) * k, 1600 - rnd() * 40, (260 + rnd() * 170) * k, (46 + rnd() * 34) * k, 5, -2.2 - rnd(), 1.1, 0.28 + rnd() * 0.24);
   for (let i = 0; i < 6; i++)
-    put((0.06 + i * 0.17 + rnd() * 0.08) * L.w, back.foot - (6 + rnd() * 34) * k, 2570 - rnd() * 10, (280 + rnd() * 160) * k, (44 + rnd() * 26) * k, 5, -2.6, 1.2, 0.4 + rnd() * 0.3);
+    put((0.06 + i * 0.17 + rnd() * 0.08) * L.w, back.foot - (3 + rnd() * 24) * k, 2570 - rnd() * 10, (280 + rnd() * 160) * k, (44 + rnd() * 26) * k, 5, -2.6, 1.2, (0.3 + rnd() * 0.22) * k);
   // Puffs hide where the near mountains meet the sea.
   for (const [kind, cx, , w, , d] of L.peaks) {
     if (d > 2000) continue;
@@ -138,6 +138,17 @@ export function weather(L: Layout, rich: boolean): Puff[] {
       const s = (near ? 120 + rnd() * 90 : 150 + rnd() * 120) * k;
       put(cx - w / 2 + ((i + rnd()) * w) / (near ? 11 : 9), py + (near ? 4 + rnd() * 10 : -(3 + rnd() * 7)) * k, d - (near ? 34 + rnd() * 16 : 70 + rnd() * 40), s, s * (0.26 + rnd() * 0.16), pick(2, 4, 2, 5, kind > 10 ? 0 : 3), near ? -0.5 : -0.9);
     }
+  }
+  // Taller heaps near the ledge break the rows of swells. Even a light breeze
+  // brings the nearer ones across the picture.
+  if (L === TALL) {
+    put(372, 427, 310, 189, 116, 1, -0.03);
+    put(320, 444, 277, 194, 84, 4, -0.03);
+    put(80, 469, 221, 198, 101, 0, -0.025);
+  } else {
+    put(1162, 612, 277, 284, 155, 1, -0.03);
+    put(1254, 644, 245, 312, 141, 4, -0.025);
+    put(694, 622, 267, 294, 135, 0, -0.035);
   }
   return out;
 }

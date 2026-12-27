@@ -86,6 +86,17 @@ void main() {
   if (vPos.y < uRes.w) discard;
   vec3 n = normalize(vNormal), v = normalize(uCam.xyz - vPos), l = uSun.xyz;
   if (!gl_FrontFacing) n = -n;
+  // The nap follows the rolling yarn. The cross-strip tangent comes from the
+  // cloth itself, so these finer pleats keep their direction as it twists.
+  bool woven = vFine.z > .5;
+  vec3 side = vec3(0.);
+  if (woven) {
+    side = dFdx(vPos) * dFdy(vFine.y) - dFdy(vPos) * dFdx(vFine.y);
+    side *= inversesqrt(max(1e-18, dot(side, side)));
+    float crease = sin(vFine.x * 7.6 + vFine.y * 19. + sin(vFine.y * 13.));
+    n = normalize(n + .24 * side * crease * smoothstep(.03, .35, abs(dot(n, v))));
+    if (dot(n, v) < 0.) n = -n;
+  }
   // The summit rises above the valley shadow map. That map can still hold
   // the light of the lake when the visitor takes a shortcut to the summit.
   float daylight = vPos.y > ${DECK} ? 1. : smoothstep(.05, .9, texture(tShade, landUV(vPos.xz)).r);
@@ -98,18 +109,19 @@ void main() {
   if (cloth) {
     float across = vFine.x, t = vFine.y, thin = strip ? mix(.8, .4, smoothstep(.88, .96, abs(across))) : .3;
     if (!strip) open = vFine.y;
-    if (vFine.z > .5) {
+    if (woven) {
       // Gold bands near the end, and a weave that shows from close by.
-      float band = smoothstep(.010, .006, abs(t - .905)) + smoothstep(.0055, .003, abs(t - .876)) + smoothstep(.0055, .003, abs(t - .934));
-      vec2 yarn = vec2(across * 34., t * 420.), fw = fwidth(yarn);
-      albedo = mix(albedo * mix(1., .72, smoothstep(.3, 1., t) * .6), vec3(.80, .50, .19), min(band, 1.) * .9);
-      albedo *= 1. + .16 * sin(yarn.x * 6.283) * sin(yarn.y * 6.283) * clamp(1. - max(fw.x, fw.y) * 1.4, 0., 1.);
+      float b = abs(t - .905), w = max(.0015, .5 * fwidth(t));
+      float band = 2. - smoothstep(.008 - w, .008 + w, b) - smoothstep(.004 - w, .004 + w, abs(b - .029));
+      vec2 yarn = vec2(across * 12., t * 163.), fw = fwidth(yarn);
+      albedo = mix(albedo * mix(1., .72, smoothstep(.3, 1., t) * .6), vec3(.80, .50, .19), min(band, 1.) * .9 * min(1., .007 / w));
+      vec2 thread = sin(yarn * 6.283) * (1. - smoothstep(.1, .55, fw));
+      albedo *= 1. + .14 * thread.x + .055 * thread.y - .31 * smoothstep(.83, .94, abs(across));
       open = mix(.55, 1., smoothstep(0., .1, t));
     }
     // Thin cloth scatters light, so it never goes dark all at once, and glows when the sun stands behind it.
     sun = clamp(nl * .8 + .2, 0., 1.) * .78 * lit;
     through = (pow(max(0., -nl), 3.) * thin + pow(1. - nv, 3.) * smoothstep(-.1, .8, dot(-v, l)) * .2) * open * lit;
-    gloss = 0.;
   } else {
     open = vFine.y;
     // Older cloth without folds glows a little too.
@@ -125,32 +137,56 @@ void main() {
   }
   // The sky is brighter on the side of the sun; undersides and corners sit in their own shade.
   vec3 amb = mix(uDown.rgb * .8, uUp.rgb, n.y * .5 + .5) * (1. + .22 * dot(n, normalize(vec3(uDisc.x, 0., uDisc.z) + 1e-4))) * open;
-  vec3 day = uSunCol.rgb * sun * mix(.35, 1., open) + amb * (1.05 + 1.3 * smoothstep(.5, 1., uDown.w)), warm = lamps(vPos, n), c = moonlit(albedo, .74) * day + albedo * warm;
-  if (cloth) {
-    // The scarf is the one colour everybody remembers: light decides how bright it is, hardly ever its hue.
-    vec3 light = day + warm + uSunCol.rgb * through; float e = max(dot(light, vec3(.3, .5, .2)), 1e-4), k = 1.1 * pow(1. - exp(-(.95 + .4 * uStage.y) * e * uUp.w), 1.45);
-    // Crests lean towards gold, folds towards red, as silk does.
-    c = unshown(min(albedo * mix(vec3(1., .72, .6), vec3(1.04, 1.1, 1.1), k) * pow(light / e, vec3(.15)) * k, .96));
-  }
-  // Over open water the blue sky lights both sides of the figure. A little lantern
-  // light shines through the scarf even where the folds turn away from it.
-  if (vPos.z < -1600. && uDown.w > .99) {
-    vec3 fill = vec3(.105, .18, .29) * open * (.56 + .44 * n.x + .12 * n.y);
-    c += albedo * fill;
-    vec3 toLamp = uLampB.xyz - vPos;
-    if (cloth) {
-      float folded = max(.04, .68 + .46 * n.y + .79 * n.x);
-      c = albedo * (warm * .20 + vec3(.51, .25, .14) * folded + .125 * uLampBC.rgb / (.8 + dot(toLamp, toLamp)));
-    }
-  }
+  vec3 day = uSunCol.rgb * sun * mix(.35, 1., open) + amb * (1.05 + 1.3 * smoothstep(.5, 1., uDown.w)), warm = lamps(vPos, n), c;
   vec3 h = normalize(v + l); float nh = max(0., dot(n, h));
-  float power = exp2(3. + 7. * gloss);
-  c += uSunCol.rgb * lit * step(0., nl) * pow(nh, power) * (power + 8.) * .0085 * gloss * open;
-  float f = .04 + .96 * pow(1. - nv, 5.);
-  vec3 r = reflect(-v, n);
-  c += mix(uDown.rgb * .5, sky(vec3(r.x, abs(r.y), r.z)) * .8, smoothstep(-.25, .2, r.y)) * f * gloss * .8 * open;
-  // Backlight wraps the outline.
-  c += uSunCol.rgb * lit * pow(1. - nv, 3.) * smoothstep(-.1, .8, dot(-v, l)) * smoothstep(-.75, -.1, n.y) * .30 * open * (cloth ? 0. : 1.);
+  bool lake = vPos.z < -1600. && uDown.w > .99;
+  if (cloth) {
+    if (lake) {
+      // The lamp shines through the scarf where folds turn away from it.
+      vec3 toLamp = uLampB.xyz - vPos;
+      float slope = .48 + (.89 * n.y + .79 * n.x) * smoothstep(.0, .35, nv);
+      float folded = .076 + .5 * (slope + sqrt(slope * slope + .063));
+      c = albedo * (warm * .18 + vec3(.57, .24, .085) * folded + .078 * uLampBC.rgb / (.8 + dot(toLamp, toLamp)));
+    } else {
+      // The scarf is the one colour everybody remembers: light decides how bright it is, hardly ever its hue.
+      vec3 light = day + warm + uSunCol.rgb * through; float e = max(dot(light, vec3(.3, .5, .2)), 1e-4), k = 1.1 * pow(1. - exp(-(.95 + .4 * uStage.y) * e * uUp.w), 1.45);
+      // Crests lean towards gold, folds towards red, as silk does.
+      c = unshown(min(albedo * mix(vec3(1., .72, .6), vec3(1.04, 1.1, 1.1), k) * pow(light / e, vec3(.15)) * k, .96));
+    }
+    if (woven) {
+      // A soft directional highlight along the fibres and a backlit selvage.
+      float d = dot(cross(n, side), h), silk = exp2(-8. * d * d) * pow(nh, 4.);
+      float hem = smoothstep(.91, 1., abs(vFine.x));
+      c += vec3(.68, .204, .042) * open * (.84 * silk + .24 * hem + through * mix(.20, .038, uDown.w));
+    }
+  } else {
+    c = moonlit(albedo, .74) * day + albedo * warm;
+    if (lake) c += albedo * vec3(.105, .18, .29) * open * (.56 + .44 * n.x + .12 * n.y);
+    float power = exp2(3. + 7. * gloss);
+    float shine = lit * step(0., nl) * pow(nh, power) * (power + 8.) * .0085 * gloss * open;
+    c += uSunCol.rgb * shine / (1. + .48 * shine);
+    float f = .04 + .96 * pow(1. - nv, 5.);
+    vec3 r = reflect(-v, n);
+    c += mix(uDown.rgb * .5, sky(vec3(r.x, abs(r.y), r.z)) * .8, smoothstep(-.25, .2, r.y)) * f * gloss * .8 * open;
+    // The sky breaks along the enamel. The lantern catches in polished joints.
+    if (gloss > .25) {
+      float edge = (1. - nv) * (1. - nv) * smoothstep(-.4, .72, n.x + n.y);
+      c += vec3(.28, .51, .67) * gloss * open * (edge + .15 * exp2(-10. * abs(r.y - .29)));
+      if (uLampBC.r > 0.) {
+        vec3 p = uLampB.xyz - vPos;
+        float d = dot(p, p) + .0001;
+        c += uLampBC.rgb * (.12 * gloss * open) * pow(max(0., dot(r, p) * inversesqrt(d)), 56.) / (1. + 3. * d);
+      }
+    }
+    // Tinted glass catches a ribbon of sky above the two warm LEDs.
+    if (gloss > .99 && vColor.g > vColor.r) {
+      vec3 eye = vec3(abs(vLocal.x), vLocal.yz) - vec3(.052, .174, -.11);
+      c = c * .53 + vec3(.11, .042, .006) * exp2(-2100. * dot(eye, eye));
+      c += vec3(.12, .25, .36) * exp2(-14. * abs(r.y + r.x * .23 - .39));
+    }
+    // Backlight wraps the outline.
+    c += uSunCol.rgb * lit * pow(1. - nv, 3.) * smoothstep(-.1, .8, dot(-v, l)) * smoothstep(-.75, -.1, n.y) * .30 * open;
+  }
   c += vColor.rgb * vGlow.x * 3.2 + albedo * vGlow.y;
   color = vec4(finish(haze(c, vPos)), 1.);
 }`;

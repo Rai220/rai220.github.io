@@ -82,14 +82,17 @@ function figure(s: Shape, fine: boolean, look: Look) {
   // From afar two lit eyes are all one sees of a face, so the light model has them too.
   eyes(s, fine);
 }
+/** Width before the wind and the gathering at the collar take effect. */
+export const scarfWidth = (tail: number, t: number) =>
+  (tail ? 0.195 : 0.225) * mix(0.42, 1, smooth(0, 0.2, t)) * (1 - 0.05 * smooth(0.9, 1, t));
+
 /** The wanderer. Shadows get by without the `fine` parts. */
 export function body(fine: boolean) {
   const s = new Shape(fine ? 0.62 : 0.3);
   figure(s, fine, WANDERER);
   s.use({ color: WANDERER.scarf, gloss: 0.05 });
-  const slim = (t: number) => mix(0.42, 1, smooth(0, 0.2, t)) * (1 - 0.05 * smooth(0.9, 1, t));
-  Ribbon.build(s, B.Scarf, TAIL, (t) => 0.225 * slim(t), { woven: fine ? 15 : 7, along: fine ? 3 : 1, across: fine ? 5 : 1 });
-  Ribbon.build(s, B.Scarf + TAIL, TAIL, (t) => 0.195 * slim(t), { woven: fine ? 13 : 7, along: fine ? 2 : 1, across: fine ? 5 : 1 });
+  Ribbon.build(s, B.Scarf, TAIL, (t) => scarfWidth(0, t), { woven: fine ? 15 : 7, along: fine ? 3 : 1, across: fine ? 5 : 1 });
+  Ribbon.build(s, B.Scarf + TAIL, TAIL, (t) => scarfWidth(1, t), { woven: fine ? 13 : 7, along: fine ? 2 : 1, across: fine ? 5 : 1 });
   return fine ? shaded(s) : s;
 }
 /** Somebody of the same make who is at home here: no luggage, a cap against the cold of the night. */
@@ -204,9 +207,9 @@ function pack(s: Shape, fine: boolean) {
 function collar(s: Shape, fine: boolean, { scarf }: Look) {
   s.on(B.Neck).use(rubber).drum(0.04, 0.1, 0.008, { at: [0, 0.03, 0] }, 16);
   s.use({ color: scarf, gloss: 0 });
-  wound(s, fine, 0.024, 0.082, 0.032, [0.1, 0.14], 0.7, 1.15);
-  wound(s, fine, 0.066, 0.071, 0.027, [-0.13, -0.1], 2.9, 1.2);
-  s.ball(0.034, { at: [-0.066, 0.04, 0.062] }, 8, [1.05, 1.15, 0.9]);
+  wound(s, fine, 0.006, 0.082, 0.032, [0.1, 0.12], 0.7, 1.05);
+  wound(s, fine, 0.045, 0.074, 0.027, [-0.08, -0.07], 2.9, 1);
+  s.ball(0.034, { at: [-0.066, 0.023, 0.062] }, 8, [1.05, 1.15, 0.9]);
 }
 /** One turn of the scarf round the neck, with creases that follow the winding. */
 function wound(s: Shape, fine: boolean, y: number, R: number, r: number, tilt: [number, number], phase: number, tall: number) {

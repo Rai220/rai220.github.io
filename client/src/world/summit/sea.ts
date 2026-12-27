@@ -13,8 +13,8 @@ void main() {
   float az = (turn(v) - .5) * 6.2831853, road = az / (.055 + .30 * max(0., -v.y / max(length(v.xz), .05)));
   road = exp(-road * road);
   d = length(to);
-  vBody = mix(vapour(v, d), vapourTop(v, d), .5); vRim = vapourRim(v, d);
-  vBody = mix(vBody, mix(vBody, vRim, .4), road * .6);
+  vBody = mix(vapour(v, d), vapourTop(v, d), .34); vRim = vapourRim(v, d);
+  vBody = mix(vBody * vec3(.82, .88, 1.), vRim, road * .28);
   // Far out the surface is the sky it reflects.
   vec3 air = shown(sky(vec3(v.x, .01, v.z)));
   float gone = smoothstep(1800., 5200., d);
@@ -31,8 +31,8 @@ uniform sampler2D tNoise;
 in vec3 vPos, vBody, vRim; flat in vec3 vTint; out vec4 color;
 void main() {
   vec2 q = vPos.xz + vec2(uCam.w * .4, 0.);
-  float n = texture(tNoise, q / 230.).r * .6 + texture(tNoise, q / vec2(900., 520.) + .3).a * .5;
-  color = vec4(paint(mix(vBody, vRim, clamp((n - .45) * .9, 0., .5) * uStage.z), vTint), 1.);
+  float n = texture(tNoise, q / vec2(170., 435.)).r * .6 + texture(tNoise, q / vec2(660., 825.) + .3).a * .5;
+  color = vec4(paint(mix(vBody, vRim, smoothstep(.42, .86, n) * .34 * uStage.z), vTint), 1.);
 }`;
 
 /** The level the clouds float on. It fills every gap between them for the price of one layer. */

@@ -15,14 +15,24 @@ void main() { vUV = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = 
 const SPREAD = `precision highp float; precision highp sampler2D;
 uniform sampler2D tRays; uniform vec2 uSun, uShape; in vec2 vUV; out vec4 color;
 void main() {
-  vec2 step_ = (uSun - vUV) / 64.;
-  float lod = max(0., log2(length(step_ * vec2(${W}., ${H}.))) + .5), seen = 0., all = 0.;
-  for (int i = 0; i < 64; i++) {
-    vec2 q = vUV + step_ * (float(i) + .5);
-    float w = exp(-3.4 * length((q - uSun) * uShape)) * (1. - float(i) * .005);
-    seen += textureLod(tRays, q, lod).r * w; all += w;
+  vec2 step_ = (vUV - uSun) / 40.;
+  float lod = max(.8, log2(length(step_ * vec2(${W}., ${H}.))) - .3), seen = 0., all = 0.;
+  // March out from the sun, so the decay only needs to be computed once.
+  float decay = exp(-3.75 * length(step_ * uShape)), w = 1.;
+  for (int i = 0; i < 40; i++) {
+    vec2 q = uSun + step_ * (float(i) + .5);
+    seen += textureLod(tRays, q, lod).r * w; all += w; w *= decay;
   }
-  color = vec4(seen / all);
+  // Scattering, extinction, light near the sun and warmth across the sky. Bake
+  // the falloffs here. Only the drifting dust and its bearing change each frame.
+  vec2 d = (vUV - uSun) * uShape, edge = min(vUV, 1. - vUV);
+  float r = length(d), air = smoothstep(0., .14, min(edge.x, edge.y));
+  float pass = smoothstep(.2, .78, seen / all), low = 1. - smoothstep(-.28, .025, d.y);
+  float open = textureLod(tRays, vUV, 2.).r;
+  float k = pass * air * (.31 + .69 * open) * mix(.14, .94, low) * exp(-r * 2.1);
+  float shade = .21 * air * (1. - pass) * low * open;
+  float glow = air * (.18 + .82 * pass) * (.38 + .62 * open) * exp(-r * 12.) * (.90 - .52 * smoothstep(-.02, .08, d.y));
+  color = vec4(k, shade, glow, smoothstep(-.02, .38, d.x));
 }`;
 
 const VS = `${FRAME}${SKY}
@@ -39,13 +49,15 @@ uniform sampler2D tRays, tNoise; uniform float uPower;
 in vec2 vUV, vAt; out vec4 color;
 void main() {
   vec2 d = vAt - uDisc.xy / max(-uDisc.z, .2); float r = length(d);
-  float seen = smoothstep(.20, .86, textureLod(tRays, vUV, 1.4).r);
-  // Slow unevenness around the sun, as if dust drifted through the beams.
-  float n = texture(tNoise, d / max(r, 1e-4) * .33 + vec2(.37, .61) + uCam.w * .0011).r, below = smoothstep(.05, -.35, d.y);
-  float k = seen * (.92 * exp(-r * 7.5) + mix(.27, .70, below) * exp(-r * mix(3.4, 2.5, below))) * mix(.62, 1.45, smoothstep(.36, .64, n))
-    * mix(1., .45, smoothstep(.04, .14, d.y)) * smoothstep(0., .12, min(min(vUV.x, 1. - vUV.x), min(vUV.y, 1. - vUV.y))) * uPower;
-  vec3 c = mix(vec3(1., .82, .54), mix(vec3(.86, .88, .66), vec3(1., .60, .42), smoothstep(-.30, .35, d.x)), smoothstep(.05, .6, r)) * k;
-  color = vec4(min(c + (grain(gl_FragCoord.xy) - .5) / 180. * step(.002, k), vec3(.92)), 1.);
+  vec4 beam = texture(tRays, vUV);
+  // Ice crystals catch light in the gaps. In shadow, the same air reflects the cool sky.
+  vec4 n = texture(tNoise, d / max(r, 1e-4) * .53 + vec2(.37, .61) + uCam.w * .0011);
+  float k = beam.r * (.52 + .94 * smoothstep(.34, .66, n.r) + .68 * (n.a - .5));
+  float glow = beam.b * (.48 + 1.56 * n.g * n.g);
+  vec3 c = mix(vec3(1., .86, .61), vec3(1., .58, .37), beam.a) * k + vec3(.18, .25, .42) * beam.g;
+  c += vec3(1., .92, .81) * glow;
+  float fog = beam.g + .83 * k + .58 * glow;
+  color = vec4(c + (grain(gl_FragCoord.xy) - .5) / 200. * step(.002, fog), fog) * uPower;
 }`;
 
 /** The sun bursting through the name. Worked out once per layout, then one lookup per pixel. */
@@ -61,18 +73,18 @@ export class Rays {
     this.spread = program(gl, FULL, SPREAD, "ray spread");
     this.program = program(gl, VS, FS, "rays");
     this.empty = gl.createVertexArray()!;
-    const make = () => texture(gl, "tRays", [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], W, H, null, { mips: true });
-    this.mask = make();
-    this.light = make();
+    this.mask = texture(gl, "tRays", [gl.R8, gl.RED, gl.UNSIGNED_BYTE], W, H, null, { mips: true });
+    // The penumbra is soft enough to draw straight into the half-size image we will sample.
+    this.light = texture(gl, "tRays", [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], W / 2, H / 2, null);
     this.target = gl.createFramebuffer()!;
   }
   /** `sun` is its place on the picture plane of `eye`. */
   bake(letters: Letters, eye: V3, sun: [number, number]) {
     const gl = this.gl,
-      into = (t: WebGLTexture) => {
+      into = (t: WebGLTexture, scale: number) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-        gl.viewport(0, 0, W, H);
+        gl.viewport(0, 0, W * scale, H * scale);
       },
       hold = (t: WebGLTexture) => {
         gl.activeTexture(gl.TEXTURE0 + UNITS.tRays);
@@ -82,21 +94,20 @@ export class Rays {
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     hold(this.light);
-    into(this.mask);
+    into(this.mask, 1);
     gl.clearColor(1, 1, 1, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 0); // others count on the default
     letters.silhouette(eye, this.box);
     hold(this.mask);
     gl.generateMipmap(gl.TEXTURE_2D);
-    into(this.light);
+    into(this.light, 0.5);
     const p = this.spread.use();
     gl.uniform2f(p.u("uSun"), 0.5, 0.5 - DROP / HALF[1] / 2);
     gl.uniform2f(p.u("uShape"), HALF[0] * 2, HALF[1] * 2);
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     hold(this.light);
-    gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
@@ -109,8 +120,7 @@ export class Rays {
     gl.uniform1f(p.u("uPower"), power);
     gl.bindVertexArray(this.empty);
     gl.enable(gl.BLEND);
-    // Screen blending: light adds up without ever burning out.
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthMask(true);

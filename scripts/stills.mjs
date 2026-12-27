@@ -5,6 +5,7 @@
  */
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 const folder = process.env.SCENES_DIR || "client/public/scenes";
 const base = process.env.SITE_URL || "http://localhost:5000";
@@ -53,6 +54,29 @@ async function lake(tall) {
   await page.close();
   return [tall ? "lake-tall" : "lake", Buffer.from(src.split(",")[1], "base64")];
 }
+
+// Messengers use a wider crop than the postcard. Render the live greeting
+// at double resolution so the scarf's fringe survives the JPEG conversion.
+async function share(lang) {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: "no-preference" });
+  const route = lang === "en" ? "/demo/en/" : "/demo/";
+  await page.goto(`${base}${route}?t=4.8&sharp=2#contact`);
+  await page.waitForSelector("html.live", { timeout: 75000 });
+  const src = await page.evaluate(() => {
+    const { engine, play } = window.world;
+    engine.before.push(() => { engine.veil[0] = 0; });
+    play(1 / 60);
+    const shot = document.createElement("canvas");
+    shot.width = 1200;
+    shot.height = 630;
+    const ctx = shot.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(engine.canvas, 0, 0, shot.width, shot.height);
+    return shot.toDataURL("image/jpeg", 0.92);
+  });
+  await page.close();
+  return [`share-${lang}.jpg`, Buffer.from(src.split(",")[1], "base64")];
+}
 try {
   const frames = [await lake(false), await lake(true)];
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
@@ -100,11 +124,14 @@ try {
     if (url.thumb) frames.push([`${name}-small`, Buffer.from(url.thumb.split(",")[1], "base64")]);
   }
   await page.close();
+  const covers = [];
   for (const lang of ["ru", "en"]) {
     for (const tall of [false, true]) frames.push(await poster(lang, tall));
+    covers.push(await share(lang));
   }
   // Writing a public asset may reload the dev server. Take every shot first.
   for (const [name, bytes] of frames) await writeFile(folder + "/" + name + ".webp", bytes);
+  for (const [name, bytes] of covers) await writeFile(join(dirname(folder), name), bytes);
 } finally {
   await browser.close();
 }

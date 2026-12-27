@@ -6,6 +6,7 @@ import type { Shape } from "./shape";
 export const CLOTH = -9;
 /** Seconds per step of the simulation. */
 const STEP = 1 / 120;
+type Drape = (point: V3, length: number) => void;
 
 /**
  * A strip of cloth. Points along its middle are pulled by wind and gravity and held at equal distances
@@ -21,6 +22,7 @@ export class Ribbon {
   private flow = 0;
   private spare = 0;
   private live = 0;
+  private span = 0;
   /** Share of the full length that is let out; the rest stays wound up. */
   length = 1;
   /** How heavily it hangs in the wind, and how far it rolls about its middle. */
@@ -82,17 +84,26 @@ export class Ribbon {
     }
   }
 
-  /** `drape` pushes a point out of things the strip lies on or must not pass through. */
-  step(anchor: V3, wind: V3, time: number, dt: number, drape?: (p: V3) => void) {
+  /** The distance from the knot lets the support change as the cloth unfolds. */
+  step(anchor: V3, wind: V3, time: number, dt: number, drape?: Drape) {
     const n = this.count,
       speed = hypot(wind[0], wind[1], wind[2]),
       // Still air lets cloth hang; the flutter comes with the wind.
       live = smooth(0.15, 2.4, speed),
       gap = this.gap * this.length;
+    // A rotation of the screen takes in part of the scarf. Keep the wave and
+    // its velocity instead of crumpling the loose end against the collar.
+    if (this.span && this.span !== gap) {
+      const ratio = gap / this.span;
+      for (const row of [this.p, this.q]) for (let i = 1; i < n; i++)
+        for (let j = 0; j < 3; j++) row[i][j] = this.p[0][j] + (row[i][j] - this.p[0][j]) * ratio;
+    }
+    this.span = gap;
     if (!this.p.length || hypot(this.p[0][0] - anchor[0], this.p[0][1] - anchor[1], this.p[0][2] - anchor[2]) > 1.5) {
       const d = live > 0.3 ? norm(wind) : this.fall,
         settle = live > 0.3 ? 90 : 260;
       this.p = Array.from({ length: n }, (_, i) => [anchor[0] + d[0] * i * gap, anchor[1] + d[1] * i * gap, anchor[2] + d[2] * i * gap]);
+      if (!dt && drape) for (let i = 1; i < n; i++) drape(this.p[i], i * gap);
       this.q = this.p.map((v) => [...v]);
       this.side = this.p.map(() => (live > 0.3 ? [0, 1, 0] : [...this.level]));
       this.live = live;
@@ -116,7 +127,7 @@ export class Ribbon {
     this.shape(wind, time, dt);
   }
 
-  private move(anchor: V3, wind: V3, speed: number, live: number, gap: number, t: number, drape?: (p: V3) => void) {
+  private move(anchor: V3, wind: V3, speed: number, live: number, gap: number, t: number, drape?: Drape) {
     const { p, q, seed } = this,
       n = this.count,
       h = STEP,
@@ -168,14 +179,15 @@ export class Ribbon {
           b = p[i];
         if (hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < gap * 1.62) this.hold(a, b, gap * 1.62, i === 2 ? 0 : 0.5, 0.35);
       }
-      if (!drape || r % 2) continue;
+      // Finish with contact so the final length correction cannot pull a point back inside.
+      if (!drape || !(r % 2)) continue;
       for (let i = 1; i < n; i++) {
         const a = p[i],
           b = q[i],
           x = a[0],
           y = a[1],
           z = a[2];
-        drape(a);
+        drape(a, i * gap);
         // Whatever it rests on takes its speed away instead of throwing it back.
         if (a[0] !== x || a[1] !== y || a[2] !== z) for (let c = 0; c < 3; c++) b[c] += (a[c] - b[c]) * 0.55;
       }
@@ -214,7 +226,9 @@ export class Ribbon {
         // Streaming, it stands on edge like a flag; hanging, it lies flat against whatever is behind it.
         l = this.live,
         flat = norm([wind[2] * l + this.level[0] * (1 - l) + 1e-3, 0, -wind[0] * l + this.level[2] * (1 - l)]),
-        goal: V3 = [flat[0] * steep, 1 - steep, flat[2] * steep];
+        // When a free end curls vertically, carry its face around the bend.
+        // Projecting world up there would pinch the width to zero.
+        goal: V3 = !this.edge && l > 0.98 && abs(dot(t, flat)) < 0.99 ? cross(t, flat) : [flat[0] * steep, 1 - steep, flat[2] * steep];
       let s = goal,
         k = dot(s, t);
       s = norm([s[0] - t[0] * k, s[1] - t[1] * k, s[2] - t[2] * k]);
@@ -225,6 +239,10 @@ export class Ribbon {
       s = [s[0] * c + f[0] * q, s[1] * c + f[1] * q, s[2] * c + f[2] * q];
       // Both edges look alike, so take the turn that needs the least movement.
       if (dot(s, before ?? side[i]) < 0) s = [-s[0], -s[1], -s[2]];
+      if (before && !this.edge && l > 0.98) {
+        const bend = min(0.78, 0.046 / gap);
+        for (let j = 0; j < 3; j++) s[j] += (before[j] - s[j]) * bend;
+      }
       const o = side[i];
       if (dot(o, s) < -0.2) for (let q = 0; q < 3; q++) o[q] = s[q];
       let w: V3 = [o[0] + (s[0] - o[0]) * ease, o[1] + (s[1] - o[1]) * ease, o[2] + (s[2] - o[2]) * ease];
@@ -237,11 +255,13 @@ export class Ribbon {
           way = dot(w, e) < 0 ? -h : h;
         w = norm([w[0] * (1 - h) + e[0] * way, w[1] * (1 - h) + e[1] * way, w[2] * (1 - h) + e[2] * way]);
       }
-      const face = cross(w, t),
+      // A gathered knot opens over a physical distance, even when most of the scarf is wound up.
+      const width = e ? scale : scale * (0.48 + 0.52 * smooth(0.08, 0.32, x)),
+        face = cross(w, t),
         at = p[i];
       this.m.set([
         face[0], face[1], face[2], 0,
-        w[0] * scale, w[1] * scale, w[2] * scale, 0,
+        w[0] * width, w[1] * width, w[2] * width, 0,
         this.flow % (TAU * 200), clamp(this.live, 0, 1), seed, 0,
         at[0], at[1], at[2], 1,
       ]);

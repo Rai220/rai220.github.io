@@ -1,8 +1,10 @@
 import type { Bank, Screen } from "../clouds";
+import type { Lamp } from "../engine";
 import { add, clamp, damp, floor, max, min, mix3, sin, smooth, type V3 } from "../math";
 import { CRAG } from "../places";
 import { fold, isTall, lens, look, type Kit, type Scene } from "../scene";
 import { Crag } from "../summit/crag";
+import { drift } from "../summit/drift";
 import { Life } from "../summit/life";
 import { at, EYE, fit, plunge, SEA, sunAt, TALL, weather, WIDE, type Layout } from "../summit/picture";
 import { Rays } from "../summit/rays";
@@ -19,6 +21,8 @@ export function summit({ engine, english }: Kit): Scene {
     crag = new Crag(gl, CRAG),
     sea = new Sea(gl),
     rays = new Rays(gl),
+    glints = drift(gl),
+    lantern: Lamp = { at: CRAG, radius: 0.38, color: [1.32, 0.64, 0.23] },
     life = new Life(gl, crag.tufts),
     banks = new Map<string, Bank>(),
     layers = clouds.bank(plunge(), true),
@@ -92,7 +96,10 @@ export function summit({ engine, english }: Kit): Scene {
       life.draw();
       sea.draw(SEA - 2, foam);
     },
-    blends = () => rays.draw(beams),
+    blends = () => {
+      rays.draw(beams);
+      glints.draw(engine.quality > 0.6, smooth(0.14, 0.025, gone));
+    },
     before = () => {
       if (gone < 0.6) crag.shadow.draw(engine.cast);
     };
@@ -136,13 +143,14 @@ export function summit({ engine, english }: Kit): Scene {
       engine.before = engine.before.filter((d) => d !== before);
       engine.banks = engine.banks.filter((b) => b.bank !== layers && ![...banks.values()].includes(b.bank));
       engine.showLetters = false;
+      if (engine.lamps[1] === lantern) engine.lamps[1] = null;
       engine.showLand = true;
       engine.lift = 0;
       engine.squeeze = engine.dawn = engine.rise = 1;
       engine.bright = 100;
       clouds.calm[4] = 0;
     },
-    ready: () => crag.ready() && sea.ready() && rays.ready() && life.ready(),
+    ready: () => crag.ready() && sea.ready() && rays.ready() && life.ready() && glints.ready(),
     camera({ view, pointer, through }) {
       const k = through(["#contact", 0.5], ["#contact", 0.65]) * (L === TALL ? 0.52 : 1);
       view.eye = add(view.eye, [pointer[0] * 0.32 * k, pointer[1] * 0.12 * k, 0]);
@@ -214,6 +222,8 @@ export function summit({ engine, english }: Kit): Scene {
         [-3.3 + 0.5 * sin(time * 0.6), 0.23 + 0.24 * sin(time * 0.9 + 1), -0.7],
         time, dt,
       );
+      lantern.at = robot.lamp;
+      engine.lamps[1] = lantern;
     },
     api: {
       /** A click on him: he waves. A letter rings. */

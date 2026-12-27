@@ -40,7 +40,7 @@ void main() {
   float light = k.r * k.r * ${baked.full.toFixed(3)} * (1. + grit * mix(.8, .55, held));
   // Where words stand the rock keeps to the shade.
   float sun = light * k.g * unshaded(vPos) * uStage.z * max(0., 1. - 2.2 * veiled()), shade = light * (1. - k.g);
-  vec3 c = vec3(1., .52, .25) * sun * 1.7 + mix(vec3(.22, .38, .54), vec3(.58, .44, .46), k.b) * shade * .40;
+  vec3 c = vec3(1., .54, .24) * sun * 2.25 + mix(vec3(.22, .38, .54), vec3(.58, .44, .46), k.b) * shade * .35;
   color = vec4(finish(haze(c, vPos)), 1.);
 }`;
 

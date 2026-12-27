@@ -156,7 +156,8 @@ export class Robot {
     if (!scarf) return;
     this.tails = [new Ribbon(cast, this.base + B.Scarf, TAIL, 2.15 / (TAIL - 1), 0), new Ribbon(cast, this.base + B.Scarf + TAIL, TAIL, 1.42 / (TAIL - 1), 2.1)];
     this.tails[0].weight = 1.6;
-    this.tails[1].weight = 8;
+    this.tails[1].weight = 9.4;
+    this.tails[1].roll = 0.72;
     this.tails.forEach((t) => (t.edge = null));
   }
 
@@ -209,8 +210,10 @@ export class Robot {
     this.gaze[0] = ease(this.gaze[0], yaw, 5);
     this.gaze[1] = ease(this.gaze[1], pitch, 5);
     pose(m[B.Head], neck[0], neck[1], neck[2], held + this.gaze[0], this.gaze[1], -this.gaze[0] * 0.08);
-    this.head = apply(m[B.Head], [0, 0.17, 0]);
     this.between(m[B.Neck], m[B.Chest], m[B.Head], [0, 0.42, 0], [0, 0, 0], 0.5);
+    // Leave room for both turns of the scarf under the casing, including when he nods.
+    m[B.Head][13] += 0.046;
+    this.head = apply(m[B.Head], [0, 0.17, 0]);
     this.face(p, time, ease);
     this.luggage(p, wind, dt);
 
@@ -239,14 +242,26 @@ export class Robot {
     this.model.tiny = this.distant;
     if (!this.tails.length) return;
 
-    // Both ends leave the knot on his left and stay behind him, unless the wind itself blows them forward.
+    // In the crosswind at the lake and on the summit the loose ends slide round the
+    // collar to leeward. Turning his head must never pull the knot across his face.
     const chest = m[B.Chest],
       speed = hypot(wind[0], wind[2]) + 0.01,
       behind = smooth(0.35, -0.1, -(wind[0] * chest[8] + wind[2] * chest[10]) / speed),
-      knot = apply(m[B.Neck], [-0.092, 0.036, 0.070]),
-      second = apply(m[B.Neck], [-0.078, 0.014, 0.086]),
+      lead = p.scarf && speed > 2.4 ? norm([wind[0] - 0.32 * wind[2], 0, wind[2] + 0.32 * wind[0]]) : null,
+      knot = lead ? add(add(neck, lead, 0.087), [0, 0.012, 0]) : apply(m[B.Neck], [-0.092, 0.022, 0.070]),
+      second = lead ? add(knot, [0, -0.028, 0]) : apply(m[B.Neck], [-0.078, 0.002, 0.086]),
       own = p.pack ? null : m[B.Pack],
       clear = (q: V3) => {
+        // The ends often fly metres away. Only the arm can reach beyond the pack.
+        if (lead) {
+          if (abs(q[0] - neck[0]) < 0.86) {
+            beside(q, m[B.ArmL], UPPER, 0.1);
+            beside(q, m[B.ForeL], FORE, 0.105);
+            beside(q, m[B.ArmR], UPPER, 0.1);
+          }
+          p.drape?.(q);
+          return;
+        }
         outside(q, m[B.Neck], [0, 0.045, 0], [0.02, 0.02, 0.02], 0.082);
         outside(q, m[B.Head], [0, 0.174, 0.02], [0.115, 0.086, 0.110], 0.075);
         outside(q, m[B.Chest], [0, 0.2, 0], [0.090, 0.130, 0.045], 0.085);
@@ -267,25 +282,44 @@ export class Robot {
       };
     // The short end lies on the long one instead of running through it.
     const [long] = this.tails,
-      apart = (q: V3) => {
+      // In a crosswind the heavy end trails a little lower and farther back.
+      away: V3 = lead ? [-lead[2] * 0.8, -0.6, lead[0] * 0.8] : [chest[8], -0.43, chest[10]],
+      apart = (q: V3, length: number) => {
         clear(q);
-        for (let i = 3; i < long.p.length; i++) {
+        const width = lead ? 0.222 * smooth(0, 0.44, length) : 0.13;
+        for (let i = lead ? 1 : 3; i < long.p.length; i++) {
           const o = long.p[i],
             x = q[0] - o[0], y = q[1] - o[1], z = q[2] - o[2],
-            d = hypot(x, y, z);
-          if (d > 0.13) continue;
-          // Always to the side that faces away from his back.
-          const push = (0.13 - d) * 0.5;
-          q[0] += (chest[8] * 0.7 + (x / (d || 1)) * 0.3) * push;
-          q[1] += (-0.3 + (y / (d || 1)) * 0.3) * push;
-          q[2] += (chest[10] * 0.7 + (z / (d || 1)) * 0.3) * push;
+            r2 = x * x + y * y + z * z;
+          if (r2 >= width * width) continue;
+          const d = Math.sqrt(r2),
+            push = (width - d) * 0.5, n = 0.3 / (d || 1);
+          q[0] += (away[0] * 0.7 + x * n) * push;
+          q[1] += (away[1] * 0.7 + y * n) * push;
+          q[2] += (away[2] * 0.7 + z * n) * push;
         }
       };
     this.tails.forEach((t, k) => {
       t.length = p.scarf ?? 0.62;
       t.level = [chest[0], chest[1], chest[2]];
       t.fall = norm([chest[8] * 0.9 - chest[0] * (0.5 - k * 0.3), -0.8, chest[10] * 0.9 - chest[2] * (0.5 - k * 0.3)]);
-      t.step(k ? second : knot, wind, time, dt, k ? apart : clear);
+      const anchor = k ? second : knot,
+        contact = k ? apart : clear;
+      t.step(anchor, wind, time, dt, lead ? (q, length) => {
+        // Guide the gathered fabric below the chin and past the shoulder. Allow
+        // enough room for the full width and the creases the shader adds later.
+        if (length < 0.32) {
+          const hold = smooth(0.32, 0.14, length);
+          for (let i = 0; i < 3; i++) q[i] = mix(q[i], anchor[i] + length * (i === 1 ? (k ? -0.32 : -0.15) : lead[i]), hold);
+        }
+        if (length > 0.26) contact(q, length);
+        const along = (q[0] - neck[0]) * lead[0] + (q[2] - neck[2]) * lead[2],
+          push = min(0.375, 0.087 + length * 0.96) - along;
+        if (push > 0) {
+          q[0] += lead[0] * push;
+          q[2] += lead[2] * push;
+        }
+      } : contact);
     });
   }
 

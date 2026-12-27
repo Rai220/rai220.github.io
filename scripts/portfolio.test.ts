@@ -5,7 +5,13 @@ import test from "node:test";
 import { decode, Decoder } from "../client/src/world/codec";
 import { MAP, transfer, UNIT } from "../client/src/world/mosaic-format";
 import { Pace } from "../client/src/world/pace";
-import { CAMP, FLAT, LAKE, PLAZA } from "../client/src/world/places";
+import { CAMP, CRAG, FLAT, LAKE, PLAZA } from "../client/src/world/places";
+import { B, scarfWidth, TAIL } from "../client/src/world/body";
+import type { Cast } from "../client/src/world/cast";
+import { add, apply, invert, mat4, smooth, type M4, type V3 } from "../client/src/world/math";
+import { Robot } from "../client/src/world/robot";
+import { Shape } from "../client/src/world/shape";
+import { EYE } from "../client/src/world/summit/picture";
 import { crown, FRIEZE, PANEL, SMALTS, within } from "../client/src/world/wall";
 import { unpack } from "../client/src/world/summit/mesh";
 import { counted, downloads, paper, portfolio, scores } from "../shared/portfolio";
@@ -257,6 +263,48 @@ test("Boots and staff of the wanderer rest on the shipped crag", async () => {
   for (const [x, y, z] of [...boots, staff]) {
     const gap = y - ground(x, z);
     assert.ok(Math.abs(gap) < 0.015, `${(gap * 100).toFixed(1)} cm between him and the rock`);
+  }
+});
+
+test("Both scarf edges clear the helmet through a summit greeting, a turn and a resize", async () => {
+  // Capture exactly the transforms sent to the vertex shader. No WebGL context needed.
+  const bones: M4[] = [],
+    cast = {
+      reserve: () => 0,
+      add: () => ({ actors: new Float32Array(4) }),
+      set: (index: number, m: M4) => (bones[index] = m.slice()),
+    } as unknown as Cast,
+    robot = new Robot(cast, new Shape(), null),
+    rock = JSON.parse(await readFile("client/src/world/summit/crag.json", "utf8")),
+    staff = add(CRAG, rock.staff),
+    foot = (k: number) => ({ at: add(add(CRAG, rock.boots[k]), [0, 0.085, 0]), yaw: rock.boots[k][3], pitch: 0, down: 1 });
+  let time = 0;
+  for (let frame = 0; frame < 360; frame++) {
+    const dt = frame === 0 ? 0 : frame % 3 === 0 ? 1 / 144 : 1 / 30;
+    time += dt;
+    const wave = frame % 180 < 85 ? 1 : 0,
+      look = wave ? EYE : add(CRAG, [16 * Math.sin(time * 4), 1.88 + 7 * Math.cos(time * 5), -26]),
+      shift = 0.006 * Math.sin(time * 0.43),
+      wind: V3 = [-3.3 + 0.5 * Math.sin(time * 0.6), 0.23 + 0.24 * Math.sin(time * 0.9 + 1), -0.7];
+    robot.solve({
+      root: [CRAG[0] + 0.02 + shift, 0, CRAG[2] - 0.02], yaw: 0.24, feet: [foot(0), foot(1)],
+      hips: 0.968, sway: 0.03 + shift, lean: 0.045, look, wave, scarf: frame >= 120 && frame < 280 ? 0.63 : 1,
+      hands: [null, add(staff, [-0.03, 1.12, 0.04])], staff,
+    }, wind, time, dt);
+
+    const local = invert(mat4(), bones[B.Head]);
+    for (const tail of [0, 1]) for (let i = 0; i < TAIL; i++) {
+      const m = bones[B.Scarf + tail * TAIL + i],
+        t = i / (TAIL - 1),
+        half = scarfWidth(tail, t) / 2,
+        // Enclose the range of creases in weave(), including the gathered part.
+        fold = Math.hypot(m[4], m[5], m[6]) * (0.027 * (1 - smooth(0, 0.42, t)) + 0.102 * smooth(0, 0.3, t));
+      for (const edge of [-half, 0, half]) for (const ripple of [-fold, fold]) {
+        const [x, y, z] = apply(local, apply(m, [ripple, edge, 0]));
+        assert.ok(Math.abs(x) > 0.182 || y < 0.034 || y > 0.315 || z < -0.14 || z > 0.184,
+          `A scarf fold entered the head at frame ${frame}, tail ${tail}, point ${i}`);
+      }
+    }
   }
 });
 
