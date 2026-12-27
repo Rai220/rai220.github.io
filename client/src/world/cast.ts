@@ -124,7 +124,7 @@ void main() {
   vec3 day = uSunCol.rgb * sun * mix(.35, 1., open) + amb * (1.05 + 1.3 * smoothstep(.5, 1., uDown.w)), warm = lamps(vPos, n), c = moonlit(albedo, .74) * day + albedo * warm;
   if (cloth) {
     // The scarf is the one colour everybody remembers: light decides how bright it is, hardly ever its hue.
-    vec3 light = day + warm + uSunCol.rgb * through; float e = max(dot(light, vec3(.3, .5, .2)), 1e-4), k = 1.1 * pow(1. - exp(-.95 * e * uUp.w), 1.45);
+    vec3 light = day + warm + uSunCol.rgb * through; float e = max(dot(light, vec3(.3, .5, .2)), 1e-4), k = 1.1 * pow(1. - exp(-(.95 + .4 * uStage.y) * e * uUp.w), 1.45);
     // Crests lean towards gold, folds towards red, as silk does.
     c = unshown(min(albedo * mix(vec3(1., .72, .6), vec3(1.04, 1.1, 1.1), k) * pow(light / e, vec3(.15)) * k, .96));
   }

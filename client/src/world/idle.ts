@@ -8,7 +8,7 @@ let jobs: Job[] = [],
   busy = false;
 
 const later = (f: (left?: IdleDeadline) => void) =>
-  "requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 900 }) : setTimeout(f, 50);
+  "requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 160 }) : setTimeout(f, 50);
 /** One bite of the first job; true when it is waiting. A job that fails is over, and the others go on without it. */
 function bite() {
   const job = jobs[0];
@@ -24,8 +24,11 @@ function bite() {
   }
 }
 function moment(left?: IdleDeadline) {
+  // At a low frame rate the idle callback can *always* time out. Give it a
+  // small budget of its own so even the last scenes are built before arrival.
+  const until = performance.now() + 4;
   while (jobs.length) {
-    if (bite() || !left || left.timeRemaining() < 12) return void later(moment);
+    if (bite() || (left && !left.didTimeout ? left.timeRemaining() < 5 : performance.now() >= until)) return void later(moment);
   }
   busy = false;
 }

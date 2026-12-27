@@ -23,15 +23,21 @@ export interface World {
   poke(x: number, y: number): void;
   /** Resolves once the sound is on its way; rejects when it cannot be loaded. Call it inside a click. */
   sound(on: boolean): Promise<void>;
+  /** Follow the film's position on the same rail, or return to the reader. */
+  direct(position: number | null, seconds?: number): void;
+  /** Render the current view without the interface for a local download. */
+  photo(): Promise<Blob | null>;
 }
 
 /** What scenes answer to; the rest is up to the loop. */
-export type Api = Omit<World, "sound">;
+export type Api = Omit<World, "sound" | "direct" | "photo">;
 
 /** Everything a scene may need to know about the current frame. */
 export interface Now {
   /** Seconds since the world appeared, and since the last frame. */
   time: number;
+  /** Time on the film's timeline. The opening sunrise can be replayed and scrubbed. */
+  flight?: number;
   dt: number;
   view: View;
   /** Pointer in -1..1, eased. Stays at 0 on touch screens. */

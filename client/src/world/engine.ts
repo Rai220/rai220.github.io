@@ -90,14 +90,7 @@ export class Engine {
   /** 1 on capable hardware, lower when frames are late. Scenes scale optional detail by it. */
   quality = 1;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", {
-      alpha: false,
-      antialias: true,
-      stencil: true,
-      powerPreference: "high-performance",
-    });
-    if (!gl) throw Error("WebGL2 is not available");
+  constructor(readonly canvas: HTMLCanvasElement, gl: GL) {
     this.gl = gl;
     // Values that are flat across a triangle come from its last corner by default, which Direct3D and Metal can only
     // imitate at a price. Where that is so, the browser lets us take the first corner; all of ours are the same anyway.

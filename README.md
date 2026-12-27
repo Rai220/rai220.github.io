@@ -4,6 +4,8 @@ A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https:
 
 [Desktop preview](docs/desktop.jpg) · [Mobile preview](docs/mobile.jpg)
 
+Choose **Watch flight** on the summit for a one-minute tour through eight chapters. Pause, scrub, skip chapters or follow the caption link straight to the relevant section. The camera button saves the current view as a JPEG without the controls. At the lake, touch the sky to start a meteor shower or the water to send ripples across the reflection.
+
 ## Run locally
 
 Use Node.js 20.19+ and npm. No database, tokens or other services are required.
@@ -30,7 +32,7 @@ The tests read the generated files, so build first. GitHub Actions runs the same
 
 - `shared/portfolio.ts` holds projects, publications, videos, posts and the API data. Translation pairs are ordered Russian, then English. Keep IDs stable.
 - `client/page.ts` holds the remaining copy, links and metadata in both languages. The dev server and the production build use the same page function.
-- The gallery in the dunes takes its plinths and name plates from the projects on the page. A new project needs a sculpture in `client/src/world/works.ts`. Without one it gets the cube.
+- The gallery in the dunes takes its plinths and name plates from the projects on the page. A new project needs a sculpture in `client/src/world/works.ts`. Without one it gets the cube. Add its `#project-ID` image rule to `client/src/stills.css` and regenerate the stills below.
 - `npx tsx scripts/downloads.ts` counts the downloads of the SDK in the public PyPI logs and writes them into `shared/portfolio.ts`. The page rounds them by itself. The cube has 2197 small cubes, one per thousand; change `CELLS` in `works.ts` when that is no longer true.
 - `scores` in `shared/portfolio.ts` are the benchmarks from the technical report of GigaChat 4. The stacks of stones in the valley are built from the same rows.
 - `forecasts` are things that were built or predicted before others came out with them. Both sides need a public source with a date, and a test checks the order. `sign` names the picture the mosaic shows, see `client/src/world/pictures.ts`.
@@ -59,12 +61,15 @@ All text is static HTML and readable without scripts. `client/src/main.ts` runs 
 | `cinema/` | The open-air cinema: the film and its cloth, the beam of light that carries the colours of the picture, the projector, the audience and the paper planes |
 | `body.ts`, `robot.ts`, `ribbon.ts` | The wanderer: what he is made of, how he moves, and the cloth of his scarf |
 | `summit/` | The first screen: composition, crag, cloud sea, light between the letters, birds and a rope team on a letter |
+| `meteors.ts` | Shooting stars and their reflections in the lake |
 | `clouds.ts`, `sheet.ts` | Clouds and distant peaks as baked cut-outs, and the grey sheets their data travels in |
 | `sound.ts`, `timbre.ts` | Music, chimes, boots and wind, computed in the browser. There are no recordings, and nothing plays before the visitor asks |
 | `engine.ts`, `glsl.ts` | Drawing order and the shader code shared by all surfaces |
 | `idle.ts` | Queue for work in spare moments. The first screen starts before the terrain is unpacked, everything below it is built while the reader looks around |
 
-Resolution follows the measured frame time. Drawing stops in hidden tabs. With reduced motion the scenes hold still, and without WebGL2 each part of the page keeps a painted sky.
+Resolution follows the measured frame time. Drawing stops in hidden tabs. A responsive poster covers the summit until the first frame is ready. Without WebGL2 or JavaScript, each section shows stills captured from the world. With reduced motion, the 3D scenes hold still.
+
+`client/src/flight.ts` loads on demand. It maps seconds to landmarks in the page, so the tour can move the camera without moving the reader's scroll position. With reduced motion or without WebGL2, the tour uses a sequence of stills and hides the camera button.
 
 Add `?t=6` to freeze the clock and draw one repeatable picture per scroll position. `?stats` logs draw calls, triangles and frame time.
 
@@ -82,7 +87,17 @@ mkdir -p /tmp/crag && /tmp/bake-crag /tmp/crag
 cwebp -q 58 -m 6 /tmp/crag/crag.png -o client/src/world/summit/crag.webp && cp /tmp/crag/crag.bin /tmp/crag/crag.json client/src/world/summit/
 ```
 
-The clouds take seconds, the crag a few minutes. The name in the page's HTML uses the same outlines as the stone letters and stands in the same place. If you move the letters in `summit/picture.ts`, change the numbers in `.hero h1` in `style.css` too.
+The clouds take seconds, the crag a few minutes. If you change the camera in `summit/picture.ts`, check the poster crops in `client/src/style.css` and `scripts/stills.mjs`.
+
+### Regenerate the stills
+
+Start `npm run dev` on port 5000, then run the following in another terminal. Playwright is only needed for this step. The script visits the demo pages, captures the WebGL canvas and writes the bilingual summit posters, landscapes and sculptures into `client/public/scenes`.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node scripts/stills.mjs
+```
 
 ### Regenerate the terrain
 

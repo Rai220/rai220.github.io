@@ -155,6 +155,31 @@ test("Local assets exist and the page stays light", async () => {
   assert.ok(total < 1200, `Assets weigh ${Math.round(total)} KiB`);
 });
 
+test("Every route gets the right summit before WebGL and every project has a fallback view", async () => {
+  const still = async (name: string) => {
+    const data = await asset("/scenes/" + name + ".webp");
+    assert.equal(data.toString("ascii", 8, 12), "WEBP", name);
+    return kib(data);
+  };
+  for (const path of PAGES) {
+    const html = await readFile(base + path + "index.html", "utf8");
+    const lang = path.endsWith("/en/") ? "en" : "ru";
+    const poster = html.match(/<picture id="poster">[^]*?<\/picture>/)?.[0];
+    assert.ok(poster?.includes(`srcset="/scenes/summit-${lang}-tall.webp"`));
+    assert.ok(poster?.includes(`src="/scenes/summit-${lang}.webp"`));
+    assert.ok(poster?.includes('fetchpriority="high"'));
+    for (const id of ["about", "projects", "research", "media", "best", "services", "contact"])
+      assert.ok(html.match(/<nav id="nav">[^]*?<\/nav>/)?.[0].includes(`href="#${id}"`));
+  }
+  for (const lang of ["ru", "en"]) {
+    assert.ok(await still("summit-" + lang) < 160);
+    assert.ok(await still("summit-" + lang + "-tall") < 100);
+  }
+  const names = ["valley", "salt", "mosaic", "cinema", "camp", "lake", ...portfolio.ru.projects.map(({ id }) => "project-" + id)];
+  const sizes = await Promise.all(names.map(still));
+  assert.ok(sizes.reduce((sum, size) => sum + size, 0) < 500);
+});
+
 test("The experiment shows the figures of the paper", async () => {
   // Table 1 of arXiv 2603.11749v4: share of probability on the correct completion.
   const source = await readFile("client/src/main.ts", "utf8");

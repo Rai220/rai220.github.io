@@ -3,10 +3,11 @@ import { counted, downloads, firstTalk, paper, portfolio, scores, type Language 
 const icon = (path: string, more = "") =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${more}</svg>`;
 const arrow = icon("M5 19 19 5M6 5h13v13");
-const speaker = icon(
-  "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z",
-  '<path class="wave" d="M15.5 9q2.2 3 0 6"/><path class="wave" d="M18 6.5q4.2 5.5 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/>',
-);
+const speaker = `<svg class="equalizer" aria-hidden="true" viewBox="0 0 26 24" width="26" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+<path d="M3 10v4"/><path d="M8 6v12"/><path d="M13 3v18"/><path d="M18 7v10"/><path d="M23 10v4"/></svg>`;
+const reel = `<svg aria-hidden="true" width="60" height="60" viewBox="0 0 60 60" fill="none" stroke="currentColor">
+<circle cx="30" cy="30" r="23"/><circle cx="30" cy="30" r="28" pathLength="60" stroke-dasharray=".25 .75" stroke-width="2.5"/>
+<path d="M26 21.7 39 30 26 38.3Z" stroke-width="2" stroke-linejoin="round" fill="currentColor"/></svg>`;
 const escape = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const link = (url: string, title: string) =>
@@ -71,9 +72,10 @@ export function page(shell: string, path: string, analytics = "") {
   const data = portfolio[lang];
   const name = names[lang];
   const bio = t(
-    `Отвечаю за то, как GigaChat справляется с агентными задачами. Запустил SDK, который скачали ${millions(downloads.total)} раз. Выступаю с докладами и веду канал RoboFuture.`,
-    `I am responsible for how GigaChat handles agentic tasks. I started its SDK, now at ${millions(downloads.total)} downloads. I give talks and run the RoboFuture channel.`,
+    `Учу GigaChat работать с файлами и терминалом.<span> Запустил Python SDK с ${millions(downloads.total)} загрузок.</span><span> Автор статьи на NeurIPS 2026 и канала RoboFuture.</span>`,
+    `I teach GigaChat to work with files and a terminal.<span> I started its Python SDK, now at ${millions(downloads.total)} downloads.</span><span> NeurIPS 2026 author and creator of RoboFuture.</span>`,
   );
+  const services = t("Сотрудничество", "Collaboration");
   const about = t("Обо мне", "About");
   const research = t("Исследования", "Research");
   const projects = t("Проекты", "Projects");
@@ -189,12 +191,14 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
         ["Прототип ИИ-агента", "2–4 недели", "Вместе с командой напишем код, проведём тесты и определим критерии готовности к запуску."],
         ["Внешний AI-архитектор", "2–6 месяцев", "Разбираем архитектуру один или два раза в неделю. Между встречами консультирую команду."],
       ];
-  const [first, last] = name.split(" ");
+  const watch = t("Смотреть полёт", "Watch flight");
   const body = `<a class="skip" href="#about">${t("К содержанию", "Skip to content")}</a>
-<div id="world" aria-hidden="true"><canvas></canvas></div>
+<div id="world" aria-hidden="true">
+<picture id="poster"><source media="(max-aspect-ratio: 17/20)" srcset="/scenes/summit-${lang}-tall.webp"><img src="/scenes/summit-${lang}.webp" alt="" fetchpriority="high"></picture>
+<canvas></canvas></div>
 <header>
 <a class="logo" href="#top" aria-label="${name}"><img src="/mark.svg" width="54" height="36" alt="KK"></a>
-<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a><a href="#best">${best}</a><a href="#contact">${contact}</a></nav>
+<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a><a href="#best">${best}</a><a href="#services">${services}</a><a href="#contact">${contact}</a></nav>
 <div class="tools">
 ${button("sound", t("Звук", "Sound"), `${speaker}<span>${t("Звук", "Sound")}</span>`, `aria-pressed="false" ${hints}`)}
 <a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${en ? "RU" : "EN"}</a>
@@ -203,20 +207,21 @@ ${button("menu", t("Меню", "Menu"), icon("M3 8h18M3 16h18"), 'aria-controls=
 </header>
 <main>
 <div class="hero scene" data-scene="summit">
-<h1><span>${first}</span> <span>${last}</span></h1>
+<h1>${name}</h1>
 <div class="intro">
-<p class="role">${t("AI-инженер (IC) и евангелист", "AI engineer (IC) and evangelist")}</p>
+<p class="role">${t("AI-инженер и евангелист", "AI engineer and evangelist")}</p>
 <p>${bio}</p>
 <div class="actions">
 <a class="primary" href="#about">${icon("M2.5 5c4.6 0 4.2 7.6 8.4 8.2 3.4.4 3.2 4.6 7 5M22 18.4a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 1 1 3.8 0")}${t("Начать спуск", "Start the descent")}</a>
-<a class="quiet" href="#projects">${t("Мои проекты", "My projects")}</a>
+<a class="quiet" href="#projects">${t("Мои проекты", "My projects")}${icon("M5 5 19 19M5 19h14V5")}</a>
+${button("watch", watch, `${reel}<span>${watch}<small>01:00</small></span>`, 'aria-haspopup="dialog"')}
 </div>
 </div>
 </div>
 <section id="about" class="scene" data-scene="valley">
 <div class="copy">
 <h2>${about}</h2>
-<p class="lead">${t('Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task.')}</p>
+<p class="lead">${t('Я инженер-практик (IC). Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task.')}</p>
 <p>${t("В ИТ с 2006 года. Всё это время делаю программы, которые разговаривают с человеком: чат-ботов, голосовую колонку, теперь агентов.", "I have worked in software since 2006. All that time I have been building programs that talk to people: chatbots, a smart speaker and now agents.")}</p>
 </div>
 <article class="mark" id="gigachat4">
@@ -262,7 +267,7 @@ ${button("menu", t("Меню", "Menu"), icon("M3 8h18M3 16h18"), 'aria-controls=
 <dl class="tally"><div><dt>${t("Верный ответ", "Correct answer")}</dt><dd id="right">59</dd></div><div><dt id="who">${rivals.random}</dt><dd id="wrong">41</dd></div></dl>
 <p class="verdict" id="verdict">${verdicts.most}</p>
 </div>
-<p class="note">${t("На солончаке 100 шаров, каждый равен 1% вероятности. Нажмите на любой, и он подпрыгнет. На одну задачу приходится в среднем 12 разных ошибок, от 4 до 35. Данные: таблица\u00a01 статьи, среднее по четырём запускам.", "There are 100 balls on the salt flat, one per cent of probability each. Press any of them to make it jump. A problem has 12 different errors on average, from 4 to 35. Data: Table 1 of the paper, mean of four runs.")}</p>
+<p class="note"><span class="pictured">${t("На солончаке 100 шаров. Каждый шар — 1% вероятности. Нажмите на любой, и он подпрыгнет.", "There are 100 balls on the salt flat, each worth 1% probability. Tap one to make it jump.")} </span>${t("На одну задачу приходится в среднем 12 разных ошибок, от 4 до 35. Данные: таблица\u00a01 статьи, среднее по четырём запускам.", "A problem has 12 different errors on average, from 4 to 35. Data: Table 1 of the paper, mean of four runs.")}</p>
 </div>
 </div>
 <script type="application/json" id="findings">${JSON.stringify({ rivals, verdicts })}</script>
@@ -303,7 +308,7 @@ ${en ? "<p>All but the NeurIPS paper are in Russian.</p>\n" : ""}<ol class="list
 </section>
 <section id="services" class="scene" data-scene="camp">
 <div class="copy">
-<h2>${t("Сотрудничество", "Collaboration")}</h2>
+<h2>${services}</h2>
 <p class="lead">${t("Помогу вашей команде собрать прототип агента, найти причины сбоев и проверить, что исправления работают. На конференциях и митапах рассказываю об обучении моделей и показываю агентов в деле.", "I can help your team build an agent, find where it fails and measure whether a fix works. I speak about training models and building agents, with demos from my own projects.")}</p>
 <ol class="formats">${formats.map(([title, period, text]) => `<li><h3>${title}</h3><small>${period}</small><p>${text}</p></li>`).join("")}</ol>
 <div class="links">${link("https://t.me/Krestnikov", t("Обсудить проект", "Discuss a project"))}${link("mailto:" + email + "?subject=" + encodeURIComponent(t("Приглашение выступить", "Speaking invitation")), t("Пригласить выступить", "Invite me to speak"))}</div>
@@ -313,7 +318,9 @@ ${en ? "<p>All but the NeurIPS paper are in Russian.</p>\n" : ""}<ol class="list
 <footer class="scene" id="contact" data-scene="lake">
 <div class="copy">
 <h2>${contact}</h2>
-<a class="email" href="mailto:${email}">${email}</a>
+<div class="address"><a class="email" href="mailto:${email}">${email}</a>
+${button("copy", t("Скопировать почту", "Copy email address"), icon("M9 8h11v13H9zM5 16H4V3h11v1"), `data-copied="${t("Скопировано", "Copied")}" data-selected="${t("Адрес выделен", "Address selected")}"`)}
+<span role="status"></span></div>
 <div class="links">${link("https://t.me/Krestnikov", "Telegram")}${link("https://github.com/Rai220", "GitHub")}${link("https://www.linkedin.com/in/rai220/", "LinkedIn")}${link("https://habr.com/ru/users/Rai220/", "Habr")}</div>
 </div>
 <div class="bottom"><a href="${home}">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Подняться на вершину", "Back to the summit")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>

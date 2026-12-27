@@ -6,6 +6,10 @@ const root = document.documentElement;
 root.classList.add("js");
 const english = root.lang === "en";
 let world: World | null = null;
+const poster = $<HTMLImageElement>("#poster img");
+const checkPoster = () => root.classList.toggle("missing", !poster.naturalWidth);
+if (poster.complete) checkPoster();
+poster.onload = poster.onerror = checkPoster;
 
 // Header: menu, language link that keeps the reader's place, current section.
 const menu = $<HTMLButtonElement>("#menu"),
@@ -94,7 +98,9 @@ function place() {
   dot.setAttribute("cy", String(y));
   run.style.strokeDasharray = t + " 1";
   loss.textContent = Math.max(0, curve(t)).toFixed(t > 0.985 ? 3 : 2);
-  intro.style.setProperty("--here", String(Math.max(0, Math.min(1, 1.5 - (scrollY / innerHeight) * 5.5))));
+  const here = root.classList.contains("flat") ? 1 : Math.max(0, Math.min(1, 1.5 - (scrollY / innerHeight) * 5.5));
+  intro.parentElement!.style.setProperty("--here", String(here));
+  intro.style.pointerEvents = here ? "" : "none";
   // Words over the dunes are there while the picture keeps a calm place for them: in the shade at the bottom,
   // on wide screens beside the work. Before they would cross sails, stone or bright sand they are gone.
   const tall = innerWidth / innerHeight < 0.85,
@@ -106,7 +112,7 @@ function place() {
       here = !i ? 1 - (rest - low) / innerHeight / 0.12 : 9 * (tall ? top / innerHeight - 0.36 : 0.29 - Math.abs((top + low) / 2 / innerHeight - 0.38));
     el.style.setProperty("--here", Math.max(0, Math.min(1, here)).toFixed(2));
     // What cannot be seen must not catch a click that was meant for the picture.
-    el.style.pointerEvents = here > 0.05 ? "" : "none";
+    el.style.pointerEvents = here > 0.05 || !root.classList.contains("live") ? "" : "none";
   });
   let current = scenes[0];
   for (const s of scenes) if (s.getBoundingClientRect().top < innerHeight * 0.45) current = s;
@@ -208,7 +214,7 @@ function experiment() {
   $("#verdict").textContent = verdicts[errors === "coherent" ? "even" : to > 50 ? "most" : "less"];
   world?.experiment(errors, size, to);
   const count = (now: number) => {
-    const t = Math.min(1, (now - began) / 900),
+    const t = calm.matches ? 1 : Math.min(1, Math.max(0, (now - began) / 900)),
       v = from + (to - from) * (1 - (1 - t) ** 3);
     if (TABLE[errors][slider.valueAsNumber] !== to) return;
     shown = v;
@@ -341,6 +347,37 @@ sound.onclick = () => {
   world?.sound(on).catch(() => hear(false));
 };
 
+// A regular mail link stays available even when the clipboard is unavailable.
+const copy = $<HTMLButtonElement>("#copy");
+let notice = 0;
+copy.title = copy.getAttribute("aria-label")!;
+copy.onclick = async () => {
+  const address = $(".email"), status = $(".address [role=status]");
+  try {
+    await navigator.clipboard.writeText(address.textContent!);
+    status.textContent = copy.dataset.copied!;
+  } catch {
+    getSelection()?.selectAllChildren(address);
+    status.textContent = copy.dataset.selected!;
+  }
+  clearTimeout(notice);
+  notice = window.setTimeout(() => status.textContent = "", 2200);
+};
+
+const watch = $<HTMLButtonElement>("#watch");
+watch.onclick = async () => {
+  watch.disabled = true;
+  try {
+    const { flight } = await import("./flight");
+    watch.disabled = false;
+    flight(() => world, sound, english);
+  } catch (err) {
+    watch.disabled = false;
+    console.warn(err);
+    location.hash = "about";
+  }
+};
+
 /** What is being read: the words nearest to the middle of the window, how far down in them it is, and how far from them. */
 type Mark = { el: Element; part: number; off: number };
 let mark: Mark | undefined,
@@ -394,6 +431,8 @@ function hold(change: () => void) {
     arrived = goal && Math.abs(goal.getBoundingClientRect().top - parseFloat(getComputedStyle(goal).scrollMarginTop)) < 2;
   remember();
   change();
+  queue();
+  glance();
   if (arrived) goal.scrollIntoView({ behavior: "instant" });
   else resume();
   remember();
@@ -422,8 +461,15 @@ function flatten(why: unknown, again = false) {
 // The document is complete without the world, so the world waits for the first paint.
 async function launch() {
   try {
+    const canvas = $<HTMLCanvasElement>("#world canvas");
+    // Check before importing the renderer or unpacking the terrain on unsupported devices.
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, stencil: true, powerPreference: "high-performance" });
+    if (!gl) {
+      flatten("WebGL2 unavailable");
+      return;
+    }
     const { start } = await import("./world");
-    world = await start($<HTMLCanvasElement>("#world canvas"), flatten);
+    world = await start(canvas, gl, flatten);
     hold(() => root.classList.add("live"));
     experiment();
     // The pointer may be resting on a row already.

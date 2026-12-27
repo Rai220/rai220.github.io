@@ -2,7 +2,8 @@ import galaxyUrl from "./galaxy.webp?url";
 import { buffer, program, texture, UNITS, type GL, type Program } from "./gl";
 import { AIR, FRAME, SKY } from "./glsl";
 import { spare, type Job } from "./idle";
-import { abs, add, cos, exp, floor, max, min, norm, PI, polar, random, sin, smooth, sqrt, type V3 } from "./math";
+import { cos, exp, max, min, PI, sin, smooth, sqrt, type V3 } from "./math";
+import { Meteors } from "./meteors";
 import { BAND, GALAXY, STAR_BYTES, starfield } from "./stars";
 
 const VS = `${FRAME}${SKY}
@@ -22,7 +23,6 @@ const MOON = 0.0185;
 
 const FS = `${FRAME}${AIR}
 uniform sampler2D tNoise, tGalaxy, tMoon;
-uniform vec4 uMeteor[2]; // head and brightness, end of the trail
 in vec3 vDir; flat in vec3 vTint;
 out vec4 color;
 /** The Milky Way, painted offline in its own coordinates. */
@@ -61,11 +61,6 @@ vec3 day(vec3 d) {
     c += band * .24 * (1. - .8 * uMoon.w * pow(m, 60.));
     c += uMoon.w * vec3(.20, .30, .44) * (.16 * pow(m, 900.) + .075 * pow(m, 90.) + .035 * pow(m, 14.));
     if (m > .9994) c += moon(d) * uMoon.w;
-    if (uMeteor[0].w > 0.) {
-      vec3 a = uMeteor[0].xyz, trail = uMeteor[1].xyz - a;
-      float t = clamp(dot(d - a, trail) / dot(trail, trail), 0., 1.), w = length(d - a - trail * t);
-      c += uDown.w * uMeteor[0].w * vec3(.85, .95, 1.) * (1. - t) * (1. - t) * exp(-w * w * mix(1.6e6, 6e6, t));
-    }
   }
   // High thin cloud, lit from the sun side.
   if (d.y > .015) {
@@ -177,10 +172,11 @@ export class Sky {
   private stars: WebGLVertexArrayObject;
   private store: WebGLBuffer;
   private count = 0;
-  private meteor = new Float32Array(8);
+  readonly meteors: Meteors;
   constructor(private gl: GL) {
     this.program = program(gl, VS, FS, "sky");
     this.points = program(gl, STAR_VS, STAR_FS, "stars");
+    this.meteors = new Meteors(gl);
     this.empty = gl.createVertexArray()!;
     this.stars = gl.createVertexArray()!;
     gl.bindVertexArray(this.stars);
@@ -222,39 +218,26 @@ export class Sky {
     gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STATIC_DRAW);
     this.count = count;
   }
-  /** About twice a minute something small burns up over the valley. */
-  private fall(time: number) {
-    const EVERY = 27, turn = floor(time / EVERY), rnd = random(turn * 7919 + 13);
-    rnd();
-    const since = time - turn * EVERY - 6 - rnd() * 16, life = 0.75 + rnd() * 0.5, m = this.meteor;
-    m[3] = 0;
-    if (since < 0 || since > life) return;
-    const azimuth = 158 + rnd() * 44, from = polar(azimuth, 20 + rnd() * 12), way = polar(azimuth + (rnd() - 0.5) * 30, 2 + rnd() * 8),
-      t = since / life, head = norm(add(from, add(way, from, -1), t * 0.62)), tail = norm(add(from, add(way, from, -1), max(0, t - 0.34) * 0.62));
-    m.set([...head, 2.2 * sin(PI * min(1, t * 1.15)) ** 0.7, ...tail, 0]);
-    if (abs(t - 1) < 0.02) m[3] *= 0.3;
-  }
   /** `grain`: how many picture elements one CSS pixel has. */
   draw(ray: Float32Array, time: number, stars: number, grain: number) {
     const gl = this.gl,
       p = this.program.use();
-    this.fall(time);
     gl.uniformMatrix4fv(p.u("uRay"), false, ray);
-    gl.uniform4fv(p.u("uMeteor"), this.meteor);
     gl.bindVertexArray(this.empty);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.CULL_FACE);
     if (stars > 0.01 && this.count) {
       gl.uniform1f(this.points.use().u("uGrain"), grain);
       gl.bindVertexArray(this.stars);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArrays(gl.POINTS, 0, this.count);
+      this.meteors.draw(time, grain);
       gl.disable(gl.BLEND);
     }
+    gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.depthFunc(gl.LESS);
   }

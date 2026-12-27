@@ -1,0 +1,198 @@
+/* The film borrows the world behind the document. Keep its layout in place
+   so the same rail can be used at any screen size, even mid-flight. */
+.touring { overflow: hidden }
+.touring :is(header, main, footer, #meter) { visibility: hidden }
+#flight {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(18px, 4svh, env(safe-area-inset-top)) var(--edge) max(14px, 3svh, env(safe-area-inset-bottom));
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font-size: 1rem;
+  isolation: isolate;
+}
+#flight[open] {
+  display: flex;
+  flex-direction: column;
+}
+#flight::backdrop {
+  background: transparent;
+}
+#flight .view, #flight::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#flight::before {
+  content: "";
+  background: linear-gradient(#071526b8, transparent 21%, transparent 54%, #061323bb 91%, #061323ed);
+}
+#flight .view {
+  z-index: -2;
+  background: #102337 80% 50% / cover no-repeat;
+}
+#flight button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: background-color .2s;
+}
+#flight button:disabled {
+  cursor: default;
+  opacity: .4;
+}
+#flight button:hover:enabled {
+  background: #fff8ea33;
+}
+#flight button svg { filter: drop-shadow(0 2px 4px #07152680) }
+.deck, .controls {
+  display: flex;
+  align-items: center;
+}
+.deck {
+  gap: 6px;
+  margin-right: -8px;
+}
+.deck button { background: #08142040 }
+.chapter {
+  margin-right: auto;
+  font-weight: 500;
+  word-spacing: .15em;
+  white-space: pre-wrap;
+  text-shadow: 0 1px 6px #071526a8;
+}
+.subtitles {
+  margin-top: auto;
+  padding-bottom: 2svh;
+  text-shadow: 0 2px 8px #071526a8;
+}
+.subtitles p {
+  width: min(100%, 29em);
+  font-size: clamp(1.25rem, 2.1vw, 2.125rem);
+  font-weight: 500;
+  letter-spacing: -.018em;
+  line-height: 1.21;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.subtitles a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 10px 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.subtitles a:hover { border-color: currentColor }
+.subtitles a svg { width: 18px }
+.controls {
+  margin-inline: -8px;
+  font-variant-numeric: tabular-nums;
+  font-size: .9375rem;
+}
+#hold svg {
+  fill: currentColor;
+  stroke-width: 3;
+}
+#hold.replay svg {
+  fill: none;
+  stroke-width: 2;
+}
+#hold { margin-right: 12px }
+#prev { margin-left: 12px }
+.rail {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  margin: 0 20px;
+  gap: 5px;
+  position: relative;
+  height: 44px;
+}
+.rail i {
+  height: 4px;
+  background: #fff8ea55;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.rail i::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(var(--fill));
+}
+.rail input {
+  width: 100%;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+  background: none;
+  appearance: none;
+}
+.rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  background: var(--paper);
+  border-radius: 50%;
+}
+.rail input::-moz-range-thumb {
+  background: var(--paper);
+  border: none;
+}
+.toast {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: #061323ce;
+}
+.toast:empty { display: none }
+@media (max-width: 40em) {
+  .deck { gap: 0 }
+  .chapter { white-space: normal; font-size: .9375rem; max-width: 9em }
+  .controls { flex-wrap: wrap }
+  .rail { flex-basis: 100%; order: -1; margin: 0 8px }
+  #prev { margin-left: auto }
+  .controls > span::before { content: " / "; white-space: pre; opacity: .6 }
+  .subtitles { padding-bottom: 0 }
+  #flight::before {
+    background: linear-gradient(#071526b8, transparent 20% 48%, #061323cf 80%, #061323ed);
+  }
+  #flight .view {
+    background-position: 90% 50%;
+    bottom: 16%;
+    mask-image: linear-gradient(black 82%, transparent);
+  }
+  #flight .view[data-file^="project"] { background-position: center }
+  #flight .view[data-file="lake"] { background-position: 66% 50% }
+  #flight:has(.view:not([hidden]))::after {
+    content: "";
+    position: absolute;
+    z-index: -3;
+    inset: 0;
+    background: var(--night);
+  }
+}
+@media (max-height: 500px) {
+  #flight { padding-block: 8px }
+  .subtitles { padding-bottom: 0 }
+  .subtitles p { font-size: 1rem; max-width: 27em }
+  .subtitles a { font-size: .9375rem; padding-block: 3px }
+  .rail { height: 32px }
+}

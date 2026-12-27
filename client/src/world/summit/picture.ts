@@ -28,7 +28,7 @@ export interface Layout {
   peaks: [kind: number, cx: number, foot: number, w: number, h: number, d: number, haze: number, dark: number, flip?: boolean][];
 }
 export const WIDE: Layout = {
-  w: 1440, h: 900, f: 1250, axis: [920, 395], sun: [905, 150], birds: [668, 104], cut: "wide", half: 0.98, bank: 3,
+  w: 1440, h: 900, f: 1250, axis: [920, 395], sun: [905, 150], birds: [506, 104], cut: "wide", half: 0.98, bank: 3,
   rows: [
     { z: 2600, width: 1150, cx: 720, foot: 262, stretch: 1.35, depth: 1.2, track: 0.012, mist: 4.6 },
     { z: 1700, width: 1228, cx: 719, foot: 428, stretch: 1.35, depth: 1.1, track: 0.012, mist: 6 },
@@ -43,12 +43,12 @@ export const WIDE: Layout = {
 export const TALL: Layout = {
   w: 390, h: 844, f: 840, axis: [194, 300], sun: [184, 104], birds: [92, 78], cut: "tall", half: 0.42, bank: 11,
   rows: [
-    { z: 2600, width: 334, cx: 195, foot: 200, stretch: 1.62, depth: 0.5, track: 0.05, mist: 5.2 },
-    { z: 1700, width: 352, cx: 195, foot: 317, stretch: 1.62, depth: 0.5, track: 0.05, mist: 7.5 },
+    { z: 2600, width: 334, cx: 195, foot: 182, stretch: 1.32, depth: 0.5, track: 0.072, mist: 6.5 },
+    { z: 1700, width: 352, cx: 195, foot: 279, stretch: 1.32, depth: 0.5, track: 0.072, mist: 7.5 },
   ],
   peaks: [
-    [6, 30, 266, 250, 92, 4300, 0.38, 0], [7, 368, 266, 230, 92, 4500, 0.38, 0], [8, 136, 264, 174, 90, 2260, 0.3, 0],
-    [9, -36, 352, 206, 146, 1360, 0, 0.3], [10, 416, 352, 176, 132, 1400, 0, 0.3],
+    [6, 30, 237, 250, 92, 4300, 0.38, 0], [7, 368, 237, 230, 92, 4500, 0.38, 0], [8, 116, 233, 152, 78, 2260, 0.3, 0],
+    [9, -36, 340, 206, 146, 1360, 0, 0.3], [10, 416, 340, 176, 132, 1400, 0, 0.3],
   ],
 };
 /** World point behind a reference pixel at a given distance. */

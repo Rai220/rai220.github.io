@@ -1,5 +1,5 @@
 import { body } from "./body";
-import { Engine } from "./engine";
+import { Engine, type View } from "./engine";
 import type { Field } from "./field";
 import FieldWorker from "./field.worker?worker";
 import { clamp, damp, hypot, max, min, mix, sub, type V3 } from "./math";
@@ -65,7 +65,7 @@ function stats(engine: Engine) {
 const breathe = () => new Promise<void>((done) => setTimeout(done));
 
 /** Builds the world. `gone` hears why there will be none, or none any more, and whether it may come back. */
-export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, again: boolean) => void): Promise<World> {
+export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, gone: (why: unknown, again: boolean) => void): Promise<World> {
   // The first screen does without the land, so nobody has to wait until a worker has unpacked it.
   const stone = prepare<Uint8Array>("stone"),
     unpacking = prepare<Field>(new URL(terrainUrl, location.href).href);
@@ -86,7 +86,7 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     query = new URLSearchParams(location.search),
     phone = matchMedia("(pointer: coarse)").matches,
     still = matchMedia("(prefers-reduced-motion: reduce)"),
-    engine = new Engine(canvas),
+    engine = new Engine(canvas, gl),
     robot = new Robot(engine.cast, close, far);
   const english = document.documentElement.lang === "en",
     scene = route({ engine, english }),
@@ -126,13 +126,17 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     // The canvas keeps its size while a phone's address bar slides away, so it sets the framing.
     ratio = canvas.clientWidth / canvas.clientHeight;
     boxes.clear();
-    const k = fixed || pace.sharp;
+    // Small viewports already have few pixels. Preserve the edges of the type
+    // on the summit even when the rest of the journey needs less detail.
+    const floor = onSummit ? 1 : min(0.86, 390 / canvas.clientWidth);
+    const k = fixed || max(pace.sharp, min(floor, finest()));
     engine.resize(max(1, Math.round(canvas.clientWidth * k)), max(1, Math.round(canvas.clientHeight * k)));
     engine.quality = clamp((k - 0.45) / (phone ? 0.85 : 0.6));
     engine.land.reach = mix(4.6, 7, engine.quality);
     scene.layout(ratio);
     rail.measure(locate);
   }
+  let onSummit = scrollY < height * 0.3;
   addEventListener("resize", reshape);
   new ResizeObserver(reshape).observe(document.body);
   layout();
@@ -179,7 +183,7 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
   };
 
   let s = clamp(scrollY, 0, 1e6),
-    time = +(query.get("t") ?? 0),
+    time = +(query.get("t") ?? 4.8),
     last = 0,
     light: Light | undefined,
     mood = -1,
@@ -194,12 +198,19 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     return complete.has(stage);
   };
 
+  let scrollStep = 0, directed: number | null = null, flight: number | undefined, lastView: View;
   function frame(dt: number, rehearse = false, whole = false) {
+    const position = directed ?? scrollY;
+    if (onSummit !== (position < height * 0.3)) {
+      onSummit = !onSummit;
+      stale = true;
+    }
     if (stale) layout();
     // Until the land is there the way ends in the clouds.
-    const target = landed ? scrollY : min(scrollY, locate(scene.list[0].to)),
+    const target = landed ? position : min(position, locate(scene.list[0].to)),
       gap = Math.abs(target - s) / height;
-    s = first || still.matches || frozen ? target : damp(s, target, gap > 2.5 ? 3.2 : 7, dt);
+    const cut = first || still.matches || frozen || directed !== null;
+    s = cut ? target : damp(s, target, gap > 2.5 ? 6 : 9, max(dt, scrollStep));
     pointer[0] = damp(pointer[0], aim[0], 3, dt);
     pointer[1] = damp(pointer[1], aim[1], 3, dt);
     const f = rail.at(s);
@@ -217,13 +228,13 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     const upright = isTall(ratio);
     engine.veil = [f.veil, upright ? 0.62 : 0.66, upright ? 1 : 0, f.corner];
     // A long jump through the page is a dash through cloud, not a blur of scenery. That cloud has no underside.
-    const dash = first || still.matches ? 0 : clamp((gap - 2.2) * 0.5) * 0.97;
+    const dash = cut ? 0 : clamp((gap - 2.2) * 0.5) * 0.97;
     engine.whiteout = max(f.white, dash);
     engine.deck = engine.whiteout > f.white ? -5000 : DECK;
     // On white only dark words can be read, whatever place they belong to.
     document.documentElement.classList.toggle("white", engine.whiteout > 0.4);
     const now: Now = {
-      time, dt, view: f.view, pointer, aim, ratio, robot, engine, sound: listening ? heard : undefined, still: still.matches,
+      time, flight, dt, view: f.view, pointer, aim, ratio, robot, engine, sound: listening ? heard : undefined, still: still.matches,
       through: (a, b) => {
         const from = locate(a);
         return clamp((s - from) / (locate(b) - from || 1));
@@ -244,6 +255,13 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
       }
       if (stage.camera) now.view = stage.camera(now);
     }
+    // In the film, captions only occupy a strip across the bottom. Bring the
+    // subject towards the centre, especially where it clears a long paragraph
+    // by going off the top of the phone in the scrolling version.
+    if (directed !== null && now.view.shift && f.mood >= 1) {
+      const [x, y] = now.view.shift;
+      now.view.shift = upright ? [x, min(y * 0.75, 0.29)] : [x * 0.48, y];
+    }
     for (const stage of active) {
       check(stage);
       stage.update(now);
@@ -252,6 +270,8 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     const eye = now.view.eye;
     if (landed) eye[1] = max(eye[1], engine.land.height(eye[0], eye[2]) + 0.6);
     if (rehearse) return;
+    if (directed !== null) engine.veil[0] = 0;
+    lastView = now.view;
     // The lake is as dark as the camp but calmer: the score counts it as one place more. Air rushes past a flying camera.
     now.sound?.follow(f.mood + now.through(["#services", 0.85], ["#contact", 0.45]), hypot(...sub(eye, was)) / dt / 90);
     was = eye;
@@ -302,7 +322,8 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     if (devicePixelRatio !== dots) stale = true;
     if (frozen) {
       // A fixed clock (?t=) draws one repeatable picture per scroll position, for screenshots.
-      if (seenAt === scrollY && !stale) return;
+      if (seenAt === scrollY && !stale && !due) return;
+      due = false;
       seenAt = scrollY;
       return arrange(45);
     }
@@ -314,6 +335,8 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     loose = true;
     const passed = last ? (now - last) / 1000 : 0.016,
       dt = min(0.05, passed);
+    // Slow displays need small physics steps but the camera must catch up to the document.
+    scrollStep = min(passed, 0.35);
     if (scrollY !== seenAt) {
       seenAt = scrollY;
       quiet = 0;
@@ -411,6 +434,7 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
   cancelAnimationFrame(raf);
   pace.idle(idle);
   if (still.matches) arrange(60);
+  else if (s === 0) arrange(45); // Match the summit poster, including the wind in the scarf.
   else frame(1 / 60);
   ready = true;
   document.addEventListener("visibilitychange", wake);
@@ -436,6 +460,25 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     },
     tent: stir(api.tent),
     poke: stir(api.poke),
+    direct(position, seconds) {
+      if (position === directed && flight === seconds) return;
+      // The link's default action updates scrollY after the dialog closes.
+      // Read the destination on the next frame, before applying any damping.
+      if (position === null) first = true;
+      flight = seconds;
+      directed = position;
+      due = true;
+      quiet = 0;
+    },
+    photo() {
+      // The browser discards the buffer after compositing. Redraw the exact pose,
+      // including its reflections, without advancing any of the simulations.
+      const scale = min(2, 2160 / max(canvas.clientWidth, canvas.clientHeight));
+      engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
+      stale = true;
+      engine.render(lastView, time);
+      return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.94));
+    },
     sound,
   };
 }

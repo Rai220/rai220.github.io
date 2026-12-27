@@ -1,0 +1,175 @@
+/* The same views on browsers without WebGL. Leave --still-size unset while the
+   world starts so the browser does not fetch backgrounds even for hidden boxes. */
+html.flat {
+  --still: "";
+  --still-size: cover;
+}
+@media (scripting: none) {
+  html {
+    --still: "";
+    --still-size: cover;
+  }
+}
+
+@media screen {
+  html:is(.flat, :not(.js)) #about {
+    --photo: url(/scenes/valley.webp);
+    --ground: #f2eee7;
+    --focus: 91%;
+  }
+  html:is(.flat, :not(.js)) #research {
+    --photo: url(/scenes/salt.webp);
+    --ground: #eff3f4;
+    --focus: 95%;
+  }
+  html:is(.flat, :not(.js)) #media {
+    --photo: url(/scenes/mosaic.webp);
+    --ground: #351f3b;
+  }
+  html:is(.flat, :not(.js)) #best {
+    --photo: url(/scenes/cinema.webp);
+    --ground: #291d35;
+  }
+  html:is(.flat, :not(.js)) #services {
+    --photo: url(/scenes/camp.webp);
+    --ground: #0e2330;
+  }
+  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) {
+    --depth: min(100svh, 62.5vw);
+    background: var(--ground);
+    padding-block: 0;
+    min-height: var(--depth);
+  }
+  html:is(.flat, :not(.js)) main section.scene:not(#projects)::before {
+    content: var(--still, none);
+    display: block;
+    pointer-events: none;
+    position: sticky;
+    top: calc(50svh - var(--depth) / 2);
+    margin-inline: calc(0px - var(--edge));
+    height: var(--depth);
+    margin-bottom: calc(0px - var(--depth));
+    background:
+      linear-gradient(90deg, var(--ground) 0%, color-mix(in srgb, var(--ground) 90%, transparent) min(44vw, 36rem), transparent 61%),
+      var(--photo) right center / var(--still-size);
+  }
+  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy {
+    width: min(44vw, 36rem);
+    padding-top: max(var(--head), 11svh);
+    min-height: 0;
+  }
+  html:is(.flat, :not(.js)) main :is(#media, #best, #services) .copy,
+  html:is(.flat, :not(.js)) main :is(#cubic, .play) {
+    padding-bottom: max(11svh, 60px);
+  }
+  html:is(.flat, :not(.js)) main #research .play {
+    position: relative;
+    margin-top: 60px;
+  }
+
+  /* The sculptures keep their own plinths and line up next to the project titles. */
+  html:is(.flat, :not(.js)) #projects {
+    --ground: #47263f;
+  }
+  #project-1 { --sculpture: url(/scenes/project-1.webp); }
+  #project-2 { --sculpture: url(/scenes/project-2.webp); }
+  #project-3 { --sculpture: url(/scenes/project-3.webp); }
+  #project-4 { --sculpture: url(/scenes/project-4.webp); }
+  #project-5 { --sculpture: url(/scenes/project-5.webp); }
+  #project-7 { --sculpture: url(/scenes/project-7.webp); }
+  #project-8 { --sculpture: url(/scenes/project-8.webp); }
+  html:is(.flat, :not(.js)) main #projects > .copy {
+    padding-bottom: 5svh;
+  }
+  html:is(.flat, :not(.js)) main #projects .work {
+    min-height: min(54vw, 44rem);
+    width: 100%;
+    padding-right: calc(100% - var(--wide));
+    padding-block: 3rem;
+    isolation: isolate;
+  }
+  html:is(.flat, :not(.js)) main #projects .work::before {
+    content: var(--still, none);
+    position: absolute;
+    z-index: -1;
+    right: calc(0px - var(--edge));
+    width: min(69vw, 56.3rem);
+    inset-block: 0;
+    background:
+      linear-gradient(90deg, var(--ground), transparent 42%),
+      linear-gradient(var(--ground), transparent 21% 86%, var(--ground)),
+      var(--sculpture) right center / var(--still-size);
+  }
+
+  /* The final panorama needs room for the address above the horizon. */
+  html:is(.flat, :not(.js)) footer#contact {
+    position: relative;
+    background: #0b1c30;
+    min-height: 100svh;
+    padding-top: max(var(--head), 10svh);
+    scroll-margin-top: 0;
+    isolation: isolate;
+  }
+  html:is(.flat, :not(.js)) #contact::before {
+    content: var(--still, none);
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+      linear-gradient(#0b1c3099, transparent 60%, #061520cc),
+      url(/scenes/lake.webp) 72% 62% / var(--still-size);
+  }
+}
+
+@media screen and (min-width: 58em) and (min-aspect-ratio: 6/5) and (max-aspect-ratio: 8/5) {
+  html:is(.flat, :not(.js)) main section.scene:not(#projects)::before {
+    mask-image: linear-gradient(transparent, black 9% 91%, transparent);
+  }
+}
+@media screen and (min-width: 58em) and (min-aspect-ratio: 9/5) {
+  html:is(.flat, :not(.js)) main section.scene:not(#projects)::before {
+    width: 180svh;
+    margin-left: auto;
+  }
+}
+
+@media screen and (max-width: 58em), screen and (max-aspect-ratio: 6/5) {
+  html:is(.flat, :not(.js)) main section.scene:not(#projects)::before,
+  html:is(.flat, :not(.js)) main #projects .work::before {
+    position: relative;
+    margin-bottom: 0;
+    width: 100vw;
+    right: auto;
+    top: auto;
+    height: clamp(62.5vw, 55svh, 88vw);
+    background:
+      linear-gradient(transparent 77%, var(--ground)),
+      var(--photo) var(--focus, 100%) center / var(--still-size);
+  }
+  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy,
+  html:is(.flat, :not(.js)) main #about .mark,
+  html:is(.flat, :not(.js)) main #projects .work,
+  html:is(.flat, :not(.js)) main #research .lab {
+    width: min(100%, 40rem);
+    margin-inline: auto;
+  }
+  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy {
+    padding-top: 1rem;
+  }
+  html:is(.flat, :not(.js)) main #projects > .copy {
+    padding-top: var(--head);
+  }
+  html:is(.flat, :not(.js)) main #projects .work {
+    --wide: min(100vw - 2 * var(--edge), 40rem);
+    display: block;
+    min-height: 0;
+    padding: 0 0 3rem;
+  }
+  html:is(.flat, :not(.js)) main #projects .work::before {
+    --photo: var(--sculpture);
+    display: block;
+    margin-inline: calc(50% - 50vw);
+    height: 78vw;
+    margin-bottom: 14px;
+  }
+}

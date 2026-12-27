@@ -20,10 +20,12 @@ const VS = `${FRAME}${SKY}${PLACE}
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aInfo; // row, letter
+uniform float uEcho[20]; flat out float vEcho;
 out vec3 vPos, vNormal, vShade, vSoft, vRim, vMist, vGlow; out vec4 vFoot; flat out vec3 vTint;
 void main() {
   int r = int(aInfo.x);
   vec4 size = uSize[r];
+  vEcho = uEcho[r * 10 + int(aInfo.y)];
   vPos = place(aPos, aInfo);
   vNormal = normalize(aNormal / vec3(uRow[r].w, size.x, size.y)); vNormal.xz *= size.z;
   vec3 v = normalize(vPos - uCam.xyz); float d = distance(vPos, uCam.xyz), white = clouded(vPos.y, d);
@@ -31,7 +33,7 @@ void main() {
   vFoot = vec4((vPos.y - uRow[r].y) / size.x, size.w, uRow[r].w, 1. - white);
   vec3 deep = shown(deepShade(v));
   // The far name has more air in front of it.
-  vSoft = softShade(v); vShade = .95 * mix(deep, vSoft, .62 * smoothstep(1700., 2600., abs(vPos.z - uCam.z)));
+  vSoft = softShade(v); vShade = (.95 - .085 * uStage.y) * mix(deep, vSoft, .47 * smoothstep(1700., 2600., abs(vPos.z - uCam.z)));
   vRim = vapourRim(v, d); vMist = vapourRim(v, 2400.);
   // At night the cloud below is the brightest thing around and lights the faces from their feet up.
   float night = smoothstep(.5, 1., uDown.w);
@@ -45,6 +47,7 @@ void main() {
 }`;
 const FS = `${FRAME}${AIR}
 uniform sampler2D tNoise;
+flat in float vEcho;
 in vec3 vPos, vNormal, vShade, vSoft, vRim, vMist, vGlow; in vec4 vFoot; flat in vec3 vTint; out vec4 color;
 void main() {
   // What has not come up through the cloud yet is still inside it.
@@ -73,6 +76,11 @@ void main() {
   // Light spills round the edges of whatever stands before the sun.
   float glare = exp(-13. * sqrt(max(0., 2. - 2. * dot(v, uDisc.xyz)))) * .5 * uStage.z * vFoot.w;
   c = 1. - (1. - c) * (1. - vec3(1., .80, .50) * glare);
+  // A note travels up through the rock and catches the bevel.
+  if (vEcho > 0.) {
+    float wave = 1. - smoothstep(.0, .46, abs(vFoot.x + strata * .08 - 1.5 * (1. - vEcho)));
+    c = mix(c, vec3(1., .86, .56), vEcho * (.25 + .47 * wave + .26 * chamfer));
+  }
   color = vec4(paint(c, vTint), 1.);
 }`;
 /** Black silhouettes on the picture plane of one fixed eye, for the light that finds its way between the letters. */
@@ -207,8 +215,11 @@ export class Letters {
     const t = clamp(rise * 2.1 - letter * 0.07 - (1 - row) * 0.3);
     return (1 - t) ** 3 * 1.12 * this.size[row * 4];
   }
+  echo = new Float32Array(20);
   draw(rise: number) {
-    this.submit(this.program.use(), rise);
+    const p = this.program.use();
+    this.gl.uniform1fv(p.u("uEcho[0]"), this.echo);
+    this.submit(p, rise);
   }
   /** Draws only silhouettes into whatever is bound, as seen from `eye`. `box` is a centre and half size on the picture plane. */
   silhouette(eye: V3, box: [number, number, number, number]) {

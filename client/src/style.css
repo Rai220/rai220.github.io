@@ -1,3 +1,5 @@
+@import "./stills.css";
+
 @font-face {
   font-family: Flex;
   src: url(/assets/display.woff2) format("woff2");
@@ -133,42 +135,51 @@ svg {
   transform: none;
 }
 
-/*
- * The world sits behind the document. Until it is ready the page shows a painted sky before sunrise,
- * the same dimness the first scene opens in. Where there is no 3D world the sun rises here instead.
- */
+/* Both poster crops use the same lens as summit/picture.ts. The extra sky and
+   rock around them cover the space to the edges of a squarer window. */
 #world {
   position: fixed;
   inset: 0;
   height: 100lvh;
   z-index: -1;
   overflow: hidden;
-  background:
-    radial-gradient(52% 40% at 63% 17%, #fffbe8 0, #fff2c6b0 22%, transparent 70%),
-    linear-gradient(#0a3a4799, transparent 26% 48%, #0d3a4680),
-    linear-gradient(94deg, #2c7780, #7fbbb0 22%, #dbe5b8 44%, #fbe3a8 62%, #f3a07a 80%, #b3626f);
+  background: linear-gradient(#134453, #65828a 40%, #0e2534);
 }
-#world::before {
-  content: "";
+#poster,
+#world canvas {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: #5f79a2;
-  mix-blend-mode: multiply;
-  transition: opacity 2.6s;
-}
-.flat #world::before {
-  opacity: 0;
-}
-#world canvas {
   width: 100%;
   height: 100%;
   display: block;
+}
+#poster img {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -40%);
+  width: max(100%, min(100lvh * 2020 / 900, 100vw * 2020 / 1300));
+}
+#world canvas {
   opacity: 0;
-  transition: opacity 0.9s;
+  transition: opacity 0.48s;
 }
 .live #world canvas {
   opacity: 1;
+}
+/* Keep the summit behind its own text when the reader scrolls a still page. */
+html:is(.flat, :not(.js)):not(.touring) #world {
+  position: absolute;
+  height: 100svh;
+  min-height: 310px;
+}
+@media (max-aspect-ratio: 17/20) {
+  #poster img {
+    top: 0;
+    transform: translateX(-50%);
+    width: max(100%, min(100vw * 640 / 390, (100svh - 212px) * 640 / 556));
+    min-height: 100%;
+  }
 }
 
 /* Header */
@@ -206,7 +217,7 @@ header::before {
 }
 /* Against the sunrise it needs a breath of the same. */
 html:not(.moved) header::before {
-  opacity: 0.4;
+  opacity: 0.57;
 }
 html:not(.moved) header {
   text-shadow:
@@ -240,7 +251,7 @@ nav,
 }
 nav {
   display: flex;
-  gap: clamp(16px, 2.2vw, 34px);
+  gap: clamp(16px, 1.92vw, 36px);
   white-space: nowrap;
 }
 nav a,
@@ -275,18 +286,20 @@ nav a[aria-current="true"],
 .tools button:hover {
   background: rgb(var(--veil) / 0.35);
 }
-/* Crossed out while silent, waves and an underline while it plays, a dot when it played before. */
 .tools #sound {
   position: relative;
   width: auto;
   grid-auto-flow: column;
-  gap: 8px;
+  gap: 9px;
   padding: 0 12px;
   border-radius: 22px;
 }
-#sound:not([aria-pressed="true"]) .wave,
-#sound[aria-pressed="true"] .mute {
-  display: none;
+.equalizer path {
+  transform-origin: center;
+  transition: transform 0.35s;
+}
+[aria-pressed="false"] .equalizer path {
+  transform: scaleY(0.48);
 }
 #sound[data-wanted]::after {
   content: "";
@@ -402,85 +415,32 @@ p {
 /* Summit */
 .hero {
   height: 100svh;
-  min-height: 340px;
+  min-height: 310px;
   margin-bottom: 70svh;
 }
-/*
- * The name in the very outlines the stone letters are cut from, in the very place where they will rise.
- * Numbers are pixels of the reference picture in client/src/world/summit/picture.ts; --s is one of them.
- */
+/* The poster and the live scene both spell the accessible heading. */
+@media screen and (forced-colors: none) {
+  html:is(.live, :not(.missing)) .hero h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    padding: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
 .hero h1 {
-  --s: min(100lvh / 900, 100vw / 1300);
-  --top: calc((100lvh - var(--s) * 900) * 0.4);
-  position: absolute;
-  inset: 0;
-  font-stretch: 151%;
-  font-kerning: none;
-  line-height: 1;
-  white-space: nowrap;
-  text-wrap: nowrap;
-  filter: brightness(0.5);
-  transition:
-    opacity 0.7s,
-    filter 2.6s;
-}
-.flat .hero h1 {
-  filter: none;
-}
-@media (scripting: none) {
-  #world::before {
-    opacity: 0;
-  }
-  .hero h1 {
-    filter: none;
-  }
-}
-.hero h1 span {
-  --high: 1.35;
-  position: absolute;
-  left: 50%;
-  top: calc(var(--top) + var(--s) * var(--foot));
-  font-size: calc(var(--s) * var(--size));
-  letter-spacing: var(--gap);
-  transform: translate(-50%, -84.18%) scaleY(var(--high));
-  transform-origin: 50% 84.18%;
-  color: #174a58;
-  background: linear-gradient(90deg, #0f4452, #2b5a6c 26%, #4b5670 52%, #63506a 66%, #7a2f48 88%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  -webkit-mask-image: linear-gradient(#000 46%, transparent 86%);
-  mask-image: linear-gradient(#000 46%, transparent 86%);
-}
-.hero h1 span:first-child {
-  --foot: 262;
-  --size: 121;
-  --gap: 0.0668em;
-  opacity: 0.8;
-}
-.hero h1 span:last-child {
-  --foot: 428;
-  --size: 131;
-  --gap: 0.071em;
-}
-:lang(en) .hero h1 span:first-child {
-  --size: 131.5;
-  --gap: 0.0633em;
-}
-:lang(en) .hero h1 span:last-child {
-  --size: 139.8;
-  --gap: 0.0712em;
-}
-.live .hero h1 {
-  opacity: 0;
+  padding-top: 17svh;
+  text-align: center;
+  font-size: min(8vw, 12svh);
 }
 .intro {
   position: absolute;
   left: var(--edge);
-  bottom: clamp(26px, 7svh, 72px);
-  width: min(29.2188rem, 42vw);
+  bottom: clamp(26px, 7svh, 78px);
+  width: calc(100% - 2 * var(--edge));
   /* Large letters of the browser may not climb over the name. */
-  font-size: min(1.125rem, 2.75svh);
+  font-size: clamp(1rem, min(1.15rem, 2.56svh), 1.25rem);
   text-shadow: 0 0 22px #0826308c;
   /* The words stay behind as the camera leaves. */
   opacity: var(--here, 1);
@@ -492,7 +452,7 @@ p {
   font-family: Flex, "Arial Black", sans-serif;
   font-weight: 840;
   font-stretch: 130%;
-  font-size: 1.389em;
+  font-size: min(1.66em, 2.4vw);
   line-height: 1.12;
   margin-bottom: 12px;
 }
@@ -537,7 +497,7 @@ p {
     repeating-linear-gradient(90deg, #0000 0 2px, #6d14001f 2px 3px),
     repeating-linear-gradient(#0000 0 2px, #ffb48a14 2px 3px),
     linear-gradient(100deg, #0000 20%, #ff8a5259 34%, #0000 50%, #7a18003d 66%, #0000 84%) 0 0 / 190% 100%,
-    linear-gradient(#cf3f17, #b92f10);
+    linear-gradient(#ed521c, #c33b12);
   box-shadow: inset 0 -2px #84200a59;
   transition: background-position 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -572,15 +532,130 @@ p {
 .open:active::before {
   box-shadow: inset 0 2px #84200a59;
 }
+.intro > p {
+  width: min(100%, 31rem, 43vw);
+  text-wrap: balance;
+  text-shadow: 0 1px 6px #071627b0, 0 0 24px #08263080;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 66% 63% at 3% 99%, #051d2fd9, #082b3a94 52%, transparent 93%),
+    linear-gradient(0deg, #0e102373, transparent 20%);
+  opacity: var(--here, 1);
+  pointer-events: none;
+}
 .quiet {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
   font-weight: 500;
   padding: 12px 0;
-  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 9px) / 100% 2px no-repeat;
-  text-shadow: 0 0 18px #082630b3;
-  transition: background-size 0.3s;
 }
-.quiet:hover {
-  background-size: 38% 2px;
+.quiet svg {
+  width: 18px;
+  transition: transform .25s;
+}
+.quiet:hover svg {
+  transform: translate(3px, 3px);
+}
+#watch, #copy {
+  display: none;
+}
+.js #watch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-size: 1rem;
+  line-height: 1.38;
+  font-weight: 500;
+  text-align: left;
+  text-shadow: 0 1px 7px #091425;
+  filter: drop-shadow(0 1px 4px #08132580);
+}
+#watch small {
+  display: block;
+  font-weight: 400;
+  font-size: .9375rem;
+  opacity: .85;
+  font-variant-numeric: tabular-nums;
+}
+#watch circle:first-child {
+  fill: #0e172a42;
+  transition: fill .3s;
+}
+#watch circle + circle {
+  transform-origin: center;
+  transition: transform 1.2s;
+}
+#watch:hover circle:first-child {
+  fill: var(--paper);
+}
+#watch:hover path {
+  fill: var(--night);
+  stroke: var(--night);
+}
+#watch:hover circle + circle {
+  transform: rotate(90deg);
+}
+@media (min-width: 70.01em) {
+  header {
+    height: clamp(76px, 9.5svh, 106px);
+    gap: clamp(28px, 3.5vw, 72px);
+    font-size: clamp(.9375rem, 1.11vw, 1.0625rem);
+  }
+  .tools { gap: 8px }
+  .language {
+    margin-left: 8px;
+    position: relative;
+  }
+  .live .language::before {
+    content: "";
+    position: absolute;
+    left: -16px;
+    top: calc(50% - 9px);
+    height: 18px;
+    width: 1px;
+    background: currentColor;
+    opacity: .45;
+  }
+}
+@media (max-aspect-ratio: 17/20), (max-width: 47em), (max-height: 520px) {
+  .js .hero .quiet { display: none }
+  .js #watch {
+    font-size: inherit;
+    margin-left: 0;
+    gap: 6px;
+    font-weight: 400;
+  }
+  #watch svg { width: 42px; height: 42px }
+  #watch span { max-width: 6em; line-height: 1.1 }
+  #watch small { display: none }
+}
+@media (max-aspect-ratio: 17/20) {
+  .hero::before {
+    background: linear-gradient(0deg, #090e23ed, #1113239e 20%, transparent 43%);
+  }
+  .intro > p { width: 100% }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 17/20) {
+  .intro > p { width: min(24rem, 41vw) }
+  .intro p span { display: none }
+  .hero::before { background: radial-gradient(ellipse 58% 57% at 0% 100%, #051d2ff2, #08233499 72%, transparent) }
+  :root { --head: 52px }
+  header::before { inset-block-end: -14px }
+  .logo img { width: 44px }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 17/20) {
+  .hero::before {
+    background: linear-gradient(0deg, #090e23ed, #111323c9 34%, transparent 49%);
+  }
+  .intro > p:not(.role) {
+    line-height: 1.32;
+  }
 }
 
 /* Valley */
@@ -1175,10 +1250,32 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 #contact .copy {
   width: auto;
+  max-width: 100%;
   text-align: center;
+  text-shadow: 0 2px 3px #02132c9e, 0 2px 8px #02132ce0;
 }
 #contact h2 {
   font-size: clamp(2.375rem, min(6.2vw, 11svh), 7.375rem);
+}
+.address {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.js #copy {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+#copy:hover { background: #ffffff26 }
+.address [role="status"] {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  font-size: .9375rem;
 }
 .email {
   font-size: clamp(min(1.25rem, 6.6vw), 2.5vw, 2.25rem);
@@ -1194,6 +1291,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 #contact .links {
   justify-content: center;
   margin-top: 34px;
+}
+@media (max-width: 31em) {
+  #contact .links {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 6px 32px;
+  }
+  #contact .links a { justify-content: space-between }
 }
 .bottom {
   margin-top: auto;
@@ -1277,29 +1382,73 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     display: none;
   }
 }
-/* Below this width the six links move into a menu. */
-@media (max-width: 62em) {
+/* Below this width the links move into a menu. */
+@media (max-width: 70em) {
+  html:not(.js) header { gap: 16px }
+  html:not(.js) nav {
+    overflow-x: auto;
+    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+    padding-right: 32px;
+  }
+  html:not(.js) nav:focus-within { mask-image: none }
   .js #menu {
     display: grid;
+  }
+  #menu[aria-expanded="true"] path {
+    d: path("M5 5 19 19 M19 5 5 19");
   }
   .js nav {
     position: absolute;
     inset: calc(100% - 4px) var(--edge) auto;
     display: grid;
     gap: 0;
-    padding: 8px 20px;
+    padding: 6px 16px;
+    max-height: calc(100dvh - var(--head) - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--paper);
     color: var(--night);
     text-shadow: none;
     border-radius: 14px;
-    font-size: 1.1875rem;
+    font-size: 1.0625rem;
+    box-shadow: 0 18px 60px #0613234a;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-10px);
     transition: 0.22s;
   }
   .js nav a {
-    padding: 13px 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 0;
+    background: none;
+  }
+  .js nav a:focus-visible {
+    outline: 2px solid #175b63;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+  .js nav a::before {
+    content: "";
+    flex: 0 0 64px;
+    height: 42px;
+    border-radius: 5px;
+    background: var(--night) var(--preview, none) 97% center / 155% auto;
+  }
+  .js nav a::after {
+    content: "";
+    margin-left: auto;
+    margin-right: 4px;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+  }
+  .js nav a[aria-current="true"] {
+    font-weight: 700;
+    color: #175b63;
   }
   .js nav a + a {
     border-top: 1px solid #0d22301f;
@@ -1311,6 +1460,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     /* Visible at once: the first link takes the focus as the menu opens. */
     transition-property: opacity, transform;
   }
+  /* Load the thumbnails only when the menu opens. */
+  header:has(#menu[aria-expanded="true"]) a[href="#about"] { --preview: url(/scenes/valley.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#research"] { --preview: url(/scenes/salt.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#projects"] { --preview: url(/scenes/project-1.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#media"] { --preview: url(/scenes/mosaic.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#best"] { --preview: url(/scenes/cinema.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#services"] { --preview: url(/scenes/camp.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/lake.webp) }
   .tools {
     gap: 0;
   }
@@ -1318,8 +1475,18 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     padding-inline: 12px;
   }
 }
-/* Six links and a word for the sound do not fit side by side in a small window. */
-@media (max-width: 67.5em) {
+@media (min-width: 34em) and (max-width: 70em) and (max-height: 536px) {
+  .js nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    font-size: 1rem;
+  }
+  .js nav a { gap: 9px; padding: 7px 0 }
+  .js nav a::before { flex-basis: 50px; height: 34px }
+  .js nav a:nth-child(2) { border-top: 0 }
+}
+/* Links and a word for the sound do not fit side by side in a small window. */
+@media (max-width: 76em) {
   .tools #sound {
     width: 44px;
     padding: 0;
@@ -1340,35 +1507,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   .share output {
     font-stretch: 116%;
   }
-  .hero h1 {
-    --s: min(100vw / 390, (100svh - 212px) / 556);
-    --top: 0px;
-    font-stretch: 25%;
-  }
-  .hero h1 span {
-    --high: 1.62;
-  }
-  .hero h1 span:first-child {
-    --foot: 200;
-    --size: 69.7;
-    --gap: 0.0083em;
-  }
-  .hero h1 span:last-child {
-    --foot: 317;
-    --size: 73.9;
-    --gap: 0.0097em;
-  }
-  :lang(en) .hero h1 span:first-child {
-    --size: 73.8;
-    --gap: 0.0139em;
-  }
-  :lang(en) .hero h1 span:last-child {
-    --size: 77.9;
-    --gap: 0.0164em;
-  }
   .intro {
-    width: auto;
-    right: var(--edge);
     bottom: max(22px, env(safe-area-inset-bottom));
     font-size: clamp(min(0.9375rem, 4.7vw), 4.2vw, 1.3125rem);
     line-height: 1.5;
@@ -1566,7 +1705,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
 }
 
-@media (max-width: 345px) {
+@media (max-width: 370px) {
+  #watch svg { width: 36px }
+  .js #watch { gap: 4px }
   #services h2 {
     font-size: min(2.25rem, 10.4vw);
   }
@@ -1577,11 +1718,20 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     display: none;
   }
 }
+@media (max-width: 415px) {
+  .hero:lang(en) .primary svg { display: none }
+  .js #watch { font-size: .9375rem }
+  .hero .primary { font-size: .9375rem }
+}
+@media (min-aspect-ratio: 17/20) and (max-height: 640px), (min-aspect-ratio: 17/20) and (max-width: 53em) and (max-height: 740px) {
+  .intro { bottom: 4svh; line-height: 1.4 }
+  .actions { margin-top: 14px; gap: 16px }
+  .intro p span:last-of-type { display: none }
+}
 
 /* A phone on its side: the words fit between the name and the lower edge. */
 @media (max-height: 520px) and (min-aspect-ratio: 17/20) {
   .intro {
-    width: min(21rem, 38vw);
     bottom: 12px;
     font-size: 0.9375rem;
     line-height: 1.36;
@@ -1640,13 +1790,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   .scene {
     background: var(--sky);
   }
+  .errors, .size { display: none }
   /* Nothing can fold the menu away or give the header a ground to stand on, so it stays at the top of the page. */
   header {
     position: absolute;
-  }
-  nav {
-    overflow-x: auto;
-    white-space: nowrap;
   }
 }
 .flat #projects,
@@ -1686,18 +1833,14 @@ html:not(.js) #projects > .copy {
 
 /* Headings are squeezed like the data and let out as they arrive. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Once, when the sound comes on. An endless pulse would cost more than the whole orchestra. */
-  #sound .wave {
-    animation: wave 0.5s both;
+  [aria-pressed="true"] .equalizer path {
+    animation: levels 0.65s ease-in-out infinite alternate;
   }
-  #sound .wave + .wave {
-    animation-delay: 0.2s;
-  }
-  @keyframes wave {
-    from {
-      opacity: 0;
-      transform: translateX(-4px);
-    }
+  .equalizer path:nth-child(2n) { animation-delay: -0.4s }
+  .equalizer path:nth-child(3n) { animation-delay: -0.2s }
+  @keyframes levels {
+    from { transform: scaleY(0.3) }
+    to { transform: scaleY(1.1) }
   }
   /* A link into the page opens at its place; only later one glides. */
   html:is(.live, .flat) {
@@ -1751,6 +1894,7 @@ html:not(.js) #projects > .copy {
     padding-block: 12pt !important;
     margin: 0 !important;
   }
+  #copy,
   #world,
   header,
   .skip,
@@ -1767,17 +1911,6 @@ html:not(.js) #projects > .copy {
     text-align: left;
     filter: none;
     text-shadow: none;
-  }
-  .hero h1 span {
-    position: static;
-    transform: none;
-    background: none;
-    -webkit-mask: none;
-    mask: none;
-    -webkit-text-fill-color: #000;
-    font-size: 28pt;
-    letter-spacing: 0;
-    opacity: 1 !important;
   }
   .js h2 {
     font-stretch: 100% !important;

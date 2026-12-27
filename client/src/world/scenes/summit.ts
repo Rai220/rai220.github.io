@@ -131,6 +131,7 @@ export function summit({ engine, english }: Kit): Scene {
     },
     leave() {
       active = false;
+      letters.echo.fill(0);
       hail = -1; // a greeting that was cut short is not finished on the way back
       clouds.screens = [];
       engine.solids = engine.solids.filter((d) => d !== solids);
@@ -146,21 +147,26 @@ export function summit({ engine, english }: Kit): Scene {
     },
     ready: () => crag.ready() && sea.ready() && rays.ready() && life.ready(),
     camera({ view, pointer, through }) {
-      const k = 1 - through([".hero", 0.5], [".hero", 0.8]);
+      const k = (1 - through([".hero", 0.5], [".hero", 0.8])) * (L === TALL ? 0.52 : 1);
       view.eye = add(view.eye, [pointer[0] * 0.32 * k, pointer[1] * 0.12 * k, 0]);
       view.at = add(view.at, [pointer[0] * 1.5 * k, pointer[1] * 0.8 * k, 0]);
       return view;
     },
-    update({ time, dt, robot, pointer, aim, still, view, through, sound }) {
+    update({ time, flight, dt, robot, pointer, aim, still, view, through, sound }) {
       // The letters ring like glass under the pointer or a finger.
       const under = letter(...aim);
-      if (under >= 0 && under !== touched) sound?.chime(under, aim[0]);
-      if (tapped) sound?.chime(...tapped);
+      const chime = (i: number, x: number) => {
+        sound?.chime(i, x);
+        if (!still) letters.echo[i] = 1;
+      };
+      for (let i = 0; i < letters.echo.length; i++) letters.echo[i] = still ? 0 : max(0, letters.echo[i] - dt * 1.6);
+      if (under >= 0 && under !== touched && (aim[0] || aim[1])) chime(under, aim[0]);
+      if (tapped) chime(...tapped);
       touched = under;
       tapped = null;
       const tall = L === TALL,
         // The sun comes up, one letter after another breaks through the cloud, then the light finds its way between them.
-        t = still ? 60 : time,
+        t = still ? 60 : flight === undefined ? time : flight * 2,
         up = 1 - (1 - clamp((t - 0.2) / 3.6)) ** 3;
       gone = through([".hero", 0.5], [".hero", 1.2]);
       foam = through([".hero", 0.9], [".hero", 1.06]);
@@ -192,23 +198,23 @@ export function summit({ engine, english }: Kit): Scene {
         greeted = true;
         if (!still && t < 20) hail = 0;
       }
-      if (hail >= 0) hail = hail > 3.6 ? -1 : hail + dt;
-      wave = damp(wave, hail > 0.7 && hail < 2.9 ? 1 : 0, 5.5, dt);
+      if (hail >= 0) hail = hail > 4.8 ? -1 : hail + dt;
+      wave = damp(wave, hail > 0.7 && hail < 3.25 ? 1 : 0, 5.5, dt);
       const [x, , z] = CRAG,
         idle: V3 = [x - 5 + 6 * sin(time * 0.13), EYE[1] + 1.2 * sin(time * 0.21), z - 26],
         follow: V3 = [x + pointer[0] * 16, EYE[1] + pointer[1] * 7, z - 26],
-        seen = hail >= 0 && hail < 3.1;
-      gaze = seen ? view.eye : mix3(idle, follow, min(1, 4 * max(Math.abs(pointer[0]), Math.abs(pointer[1]))));
+        seen = hail >= 0 && hail < 4.5;
+      gaze = seen || still ? view.eye : mix3(idle, follow, min(1, 4 * max(Math.abs(pointer[0]), Math.abs(pointer[1]))));
       const foot = (k: 0 | 1) => ({ at: add(crag.boots[k], [0, 0.085, 0]), yaw: crag.yaw[k], pitch: 0, down: 1 }),
         shift = sin(time * 0.43) * 0.006;
       // One boot on the stone, the weight on the straight leg, a hand on the staff.
       robot.solve(
         {
           root: [x + 0.02 + shift, 0, z - 0.02], yaw: 0.24, feet: [foot(0), foot(1)],
-          hips: 0.968, sway: 0.03 + shift, lean: 0.045, look: gaze, wave, scarf: tall ? 0.68 : 1,
+          hips: 0.968, sway: 0.03 + shift, lean: 0.045, look: gaze, wave, scarf: tall ? 0.63 : 1,
           hands: [null, add(crag.staff, [-0.03, 1.12, 0.04])], staff: crag.staff,
         },
-        [-3.3 + 0.5 * sin(time * 0.6), 0.34 + 0.3 * sin(time * 0.9 + 1), -0.7],
+        [-3.3 + 0.5 * sin(time * 0.6), 0.23 + 0.24 * sin(time * 0.9 + 1), -0.7],
         time, dt,
       );
     },

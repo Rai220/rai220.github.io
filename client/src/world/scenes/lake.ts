@@ -71,7 +71,9 @@ export function lake({ engine }: Kit): Scene {
   let haze = 0;
   const drawMist = () => engine.clouds.draw(mist, [engine.frame[F.cam], engine.frame[F.cam + 1], engine.frame[F.cam + 2]], haze);
 
-  let splash: number | null = null;
+  const { meteors } = engine.sky;
+  let splash: number | null = null,
+    arrived = false;
   return {
     from: ["#services", 0],
     to: ["#contact", 2],
@@ -102,7 +104,8 @@ export function lake({ engine }: Kit): Scene {
       engine.blends.unshift(water.draw, drawMist);
     },
     leave() {
-      active = false;
+      active = arrived = false;
+      meteors.clear();
       engine.showLetters = false;
       engine.banks = [];
       engine.before = engine.before.filter((f) => f !== water.mirror);
@@ -117,10 +120,21 @@ export function lake({ engine }: Kit): Scene {
       view.at = add(view.at, step);
       return view;
     },
-    update({ through, time, sound }) {
+    update({ through, time, sound, still, ratio }) {
       now = time;
       if (splash !== null) sound?.drop(0.8, splash);
       splash = null;
+      // Once the camera is out over the water a small shower passes above the moon.
+      // Wait for the new view before tracing a ray through the clear part of the sky.
+      const atLake = through(["#contact", 0], ["#contact", 0.48]);
+      if (arrived && (atLake < 0.1 || still)) {
+        arrived = false;
+        meteors.clear();
+      } else if (!still && !arrived && atLake === 1 && engine.frame[F.cam + 2] < EYE[2] + 1) {
+        arrived = true;
+        const ray = isTall(ratio) ? engine.ray(-0.5, 0.94) : engine.ray(-0.71, 0.76);
+        meteors.fall(ray, time + 0.4, ratio);
+      }
       // First cloud gathers in the pass, then the name rises out of it.
       // The last thing to happen: by then the words have passed.
       // In low windows they never do, and the name stays in the cloud.
@@ -132,11 +146,12 @@ export function lake({ engine }: Kit): Scene {
       engine.banks = [{ bank: rows === TALL ? around.tall : around.wide, opacity: 0.9 * smooth(0, 1, through(["#services", 0.95], ["#contact", 0.2])) }];
     },
     api: {
-      /** A pebble thrown at the picture: where it meets the water, rings spread. */
+      /** A falling star over the pass, a pebble where the picture meets the water. */
       poke(x, y) {
         if (!active) return;
         const [ex, ey, ez] = engine.ray(x, y),
           eye = [engine.frame[F.cam], engine.frame[F.cam + 1], engine.frame[F.cam + 2]];
+        if (arrived && ey > 0.12 && ez > 0.1) meteors.fall([ex, ey, ez], now, engine.width / engine.height);
         if (ey > -0.01) return;
         const far = -eye[1] / ey;
         for (let d = 1; d < far; d += 1 + d * 0.03) if (engine.land.height(eye[0] + ex * d, eye[2] + ez * d) > eye[1] + ey * d) return;
