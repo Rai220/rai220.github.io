@@ -20,8 +20,8 @@ function measure() {
     ...Array.from(works, (el, i) => stop(25.4 + 7.2 * i / Math.max(1, works.length - 1), "#" + el.id, 0.5)),
     stop(33.9, "#projects", 1), stop(35.7, "#research .copy", 0.05), stop(36.9, "#research .copy", 0.3),
     stop(39, ".play", 0.32), stop(40.6, ".play", 0.56), stop(42, "#edge", 0),
-    stop(43.6, "#career .copy", 0.4), stop(45.1, "#cubic", 0.36), stop(46.6, "#cubic", 0.74),
-    stop(48.2, "#sdk", 0.5), stop(49.9, "#gigachat4", 0.4), stop(51.7, "#gigachat4", 0.76),
+    stop(43.4, "#career .copy", 0.4), stop(44.9, "#cubic", 0.5), stop(47, "#coach", 0.5),
+    stop(49, "#sdk", 0.5), stop(50.9, "#gigachat4", 0.4), stop(51.9, "#gigachat4", 0.76),
     stop(53, "#contact", 0.02), stop(54, "#contact", 0.16), stop(54.55, "#contact", 0.33),
     stop(56.3, "#contact", 0.51), stop(58.5, "#contact", 0.68), stop(60, "#contact", 0.78),
   ];
@@ -34,12 +34,12 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
   const t = (ru: string, en: string) => english ? en : ru;
   const chapters = [
     [0, "top", "lake", t("Озеро", "Lake"), t("С берега видны огни тропы. Там, за облаками, наша вершина.", "Lights mark the trail from the lake. Our summit lies beyond the clouds.")],
-    [4.5, "about", "camp", t("Лагерь", "Base camp"), t("С 2006 года я делаю программы, с которыми можно разговаривать.", "Since 2006 I’ve been building software you can talk to.")],
+    [4.5, "about", "camp", t("Лагерь", "Base camp"), t("В седьмом классе я написал первого чат-бота.", "I wrote my first chatbot in seventh grade.")],
     [10, "best", "cinema", t("Кинотеатр", "Cinema"), t("В кинотеатре под открытым небом идут самые популярные доклады года.", "The most watched talks of the year play under the stars.")],
     [15.5, "media", "mosaic", t("Мозаика", "Mosaic"), t("Больше девяти тысяч плиток складываются в эмблему RoboFuture.", "Over nine thousand tiles come together to form the RoboFuture emblem.")],
     [21, "projects", "project-1", t("Дюны", "Dunes"), t("Солнце пишет заголовок на песке. Каждый проект стал скульптурой.", "Sunlight writes the title in the sand. Each project became a sculpture.")],
     [34, "research", "salt", t("Солончак", "Salt flat"), t("Что выучит модель, если половина решений неверна?", "What will a model learn if half the solutions are wrong?")],
-    [42, "career", "valley", t("Тропа", "Trail"), t("От говорящей колонки Cubic до агентов GigaChat.", "From the Cubic smart speaker to GigaChat agents.")],
+    [42, "career", "valley", t("Тропа", "Trail"), t("А если программа поймёт просьбу и сама её выполнит?", "What if a program could act on a request?")],
     [54, "contact", "summit", t("Вершина", "Summit"), t("Вершина. 189 метров над озером.", "The summit. 189 metres above the lake.")],
   ] as const;
   const root = document.documentElement;
@@ -123,12 +123,25 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
     if (keepsake.hidden !== (time < 57.5)) keepsake.hidden = time < 57.5;
     let text: string = line, stillFile: string = file;
     if (live && time < 4.5) text = t("Коснитесь неба над озером, чтобы увидеть звездопад.", "Touch the sky above the lake to send a shower of stars across it.");
-    if (time >= 7.2 && time < 10) text = t("У костра можно обсудить идею нового агента.", "Meet by the fire to talk about building an agent together.");
+    if (time >= 7.2 && time < 10) text = t("С тех пор чат-боты так и остались моим увлечением.", "I’ve loved building chatbots ever since.");
     if (!live && time >= 21 && time < 25) text = t("Каждый проект с открытым кодом стал скульптурой.", "Each open-source project became a sculpture.");
     if (live && time >= 38 && time < 42) text = t("Один шар — один процент вероятности. Оранжевые достались верному ответу.", "Each ball is one percent of the probability. Orange balls represent the correct answer.");
-    if (live && time >= 44.2 && time < 47.4) text = t("В 2013 году мы научили этот куб поддерживать разговор.", "In 2013 we taught this cube to hold a conversation.");
-    if (time >= 47.4 && time < 49.3) text = t("В 2023 году я запустил Python SDK для GigaChat.", "In 2023 I launched the Python SDK for GigaChat.");
-    if (time >= 49.3 && time < 53) text = t("Каменные башни показывают результаты GigaChat в тестах.", "The stone towers show GigaChat’s benchmark scores.");
+    if (id === "career" && time >= 44) {
+      action = t("Подробнее", "Read more");
+      if (time < 46.1) {
+        section = "cubic";
+        text = t("В 2013-м мы дали кубу голос.", "In 2013 we gave a cube a voice.");
+      } else if (time < 48) {
+        section = "coach";
+        text = t("Для The Coach я написал чат-бота.", "I built a chatbot for The Coach.");
+      } else if (time < 50) {
+        section = "sdk";
+        text = t("В 2023-м запустил SDK для GigaChat.", "In 2023 I launched the GigaChat SDK.");
+      } else {
+        section = "gigachat4";
+        text = t("Сегодня учу GigaChat работать с файлами и запускать код.", "Today I teach GigaChat to edit files and run code.");
+      }
+    }
     if (time >= 54) {
       stillFile = "summit-" + (english ? "en" : "ru");
       if (time >= 57.5) text = t("Мы на вершине. Обсудим следующий проект?", "We made it to the summit. Shall we talk about your next project?");
@@ -138,10 +151,6 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
       text = work.querySelector("h3")!.textContent!;
       stillFile = section = work.id;
       action = t("К проекту", "View project");
-    }
-    if (time >= 44.2 && time < 53) {
-      section = time < 47.4 ? "cubic" : time < 49.3 ? "sdk" : "gigachat4";
-      action = t("Подробнее", "Read more");
     }
     if (link.hash !== "#" + section) {
       link.href = "#" + section;

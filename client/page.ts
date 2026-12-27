@@ -1,4 +1,4 @@
-import { counted, downloads, firstTalk, paper, portfolio, scores, type Language } from "../shared/portfolio";
+import { codeBot, counted, downloads, firstTalk, paper, portfolio, scores, type Language } from "../shared/portfolio";
 
 const icon = (path: string, more = "") =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${more}</svg>`;
@@ -72,9 +72,24 @@ export function page(shell: string, path: string, analytics = "") {
   const data = portfolio[lang];
   const name = names[lang];
   const bio = t(
-    `Учу GigaChat работать с файлами и терминалом.<span> Запустил Python SDK с ${millions(downloads.total)} загрузок.</span><span> Автор статьи на NeurIPS 2026 и канала RoboFuture.</span>`,
-    `I teach GigaChat to work with files and a terminal.<span> I started its Python SDK, now at ${millions(downloads.total)} downloads.</span><span> NeurIPS 2026 author and creator of RoboFuture.</span>`,
+    `В седьмом классе я написал первого чат-бота.<span> Сегодня учу GigaChat работать в терминале.</span><span> Запустил Python SDK с ${millions(downloads.total)} загрузок и опубликовал статью на NeurIPS 2026.</span>`,
+    `I wrote my first chatbot in seventh grade.<span> Today I teach GigaChat to use a terminal.</span><span> I launched its Python SDK (${millions(downloads.total)} downloads) and published at NeurIPS 2026.</span>`,
   );
+  const cubeStory = "https://habr.com/ru/companies/cubicrobotics/articles/215555/";
+  const conversation = [
+    [
+      t("Как разговаривать с кубом?", "How do you talk to a cube?"),
+      t(`У нашей колонки Cubic не было экрана. Если просьбу можно было понять по-разному, показать список вариантов было негде. Мы <a href="${cubeStory}">научили куб переспрашивать</a>. С ним можно было даже играть в ролевую игру, просто разговаривая.`, `Our Cubic speaker had no screen. If your request was ambiguous, there was nowhere to show a list of options. So we <a href="${cubeStory}">taught the cube to ask a follow-up question</a>. You could even play a role-playing game entirely by voice.`),
+    ],
+    [
+      t("Когда бот сам взялся за код?", "When did the bot start writing programs?"),
+      t(`В марте 2023 года я дал <a href="${codeBot.url}">боту на GPT-4</a> возможность запускать Python. Если его программа падала, он читал сообщение об ошибке, исправлял код и пробовал снова.`, `In March 2023 I gave <a href="${codeBot.url}">my GPT-4 bot</a> a way to run Python. If a program it wrote crashed, the bot read the error message, fixed the code and tried again.`),
+    ],
+    [
+      t("А агенты могут соревноваться?", "Can agents compete against each other?"),
+      t('Да. На Enterprise RAG Challenge 3 агенты выполняли поручения сотрудников виртуальной компании. Своего я научил составлять план и проверять результат. В декабре 2025 года он занял <a href="https://erc.timetoact-group.at/assets/erc3.html">7-е место из 38</a> в основном зачёте. <a href="https://github.com/Rai220/ERC3_AI_Agent">Код агента</a> открыт.', 'Yes. At Enterprise RAG Challenge 3, agents handled requests from employees of a simulated company. I gave mine tools to plan its work and check the result. It <a href="https://erc.timetoact-group.at/assets/erc3.html">placed 7th out of 38</a> in the main track in December 2025. You can <a href="https://github.com/Rai220/ERC3_AI_Agent">read the code</a>.'),
+    ],
+  ];
   const services = t("Сотрудничество", "Collaboration");
   const career = t("Мой путь", "Career");
   const [first, last] = name.split(" ");
@@ -106,8 +121,8 @@ export function page(shell: string, path: string, analytics = "") {
   const description =
     name +
     t(
-      ` (Rai220). Создаю ИИ-агентов и SDK для GigaChat с ${millions(downloads.total)} загрузок. Автор статьи на NeurIPS 2026, сооснователь Cubic. Доклады и проекты.`,
-      ` (Rai220). I build AI agents and the GigaChat SDK with ${millions(downloads.total)} downloads. NeurIPS 2026 author, co-founder of Cubic. Talks and projects.`,
+      ` (Rai220). В седьмом классе я написал первого чат-бота. Потом мы создали умную колонку Cubic. Сегодня я работаю над агентами GigaChat.`,
+      ` (Rai220). I wrote my first chatbot in seventh grade, co-founded Cubic to build a smart speaker and now work on GigaChat agents.`,
     );
   const metadata = `
 <title>${escape(title)}</title>
@@ -163,7 +178,14 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
 </article>`,
   );
   const articles = data.articles
-    .map((item) => `<li><a class="row" href="${escape(item.url)}" data-sign="${item.platform}"><span${!en && !/[а-яё]/i.test(item.title) ? ' lang="en"' : ""}>${escape(item.title)}</span><small>${item.platform}, ${spell(item.date, lang)}</small></a></li>`)
+    .map((item) => {
+      const title = `<span${!en && !/[а-яё]/i.test(item.title) ? ' lang="en"' : ""}>${escape(item.title)}</span>`;
+      const byline = `${item.platform}, ${spell(item.date, lang)}`;
+      const row = `class="row" data-sign="${item.platform}"`;
+      if (item.url === codeBot.url)
+        return `<li ${row}><a href="${codeBot.url}">${title}</a><small>${byline} · <a class="prize" href="${codeBot.award}">${t("Победитель сезона Machine Learning", "Machine Learning season winner")}</a></small></li>`;
+      return `<li><a ${row} href="${escape(item.url)}">${title}<small>${byline}</small></a></li>`;
+    })
     .join("");
   // What people came for this year, with the number that shows it. The screen in the desert shows the row that is being read.
   const hit = ({ url, title, views }: { url: string; title: string; views: number }, note: string, still = "") =>
@@ -228,10 +250,10 @@ ${button("watch", watch, `${reel}<span>${watch}<small>01:00</small></span>`, 'ar
 </div>
 <section id="about" class="scene" data-scene="camp">
 <div class="copy">
-<h2>${about}</h2>
-<p class="lead">${t('Мне интересно, как научить программу доводить дело до конца. Я пишу код, ставлю эксперименты и проверяю агентов на реальных задачах.', 'What does it take for a program to see a task through? I write code, run experiments and test agents on real work.')}</p>
-<p>${t("С 2006 года я делаю программы, с которыми можно разговаривать. Начинал с чат-ботов, потом была умная колонка Cubic. Сейчас работаю над агентами GigaChat.", "I’ve been building software you can talk to since 2006. I started with chatbots, then co-founded Cubic to build a smart speaker. Today I work on GigaChat agents.")}</p>
-<div class="links"><a href="#career">${t("От Cubic до GigaChat 4", "From Cubic to GigaChat 4")}${icon("M5 12h14m-6-6 6 6-6 6")}</a></div>
+<h2>${t("Разговор у костра", "By the campfire")}</h2>
+<p class="lead">${t("Только что ты писал программу, а теперь сидишь и разговариваешь с ней. В седьмом классе меня это заворожило. И до сих пор не отпускает.", "One minute you’re writing a program. The next, you’re having a conversation with it. That feeling hooked me in seventh grade. It still does.")}</p>
+${conversation.map(([question, answer]) => `<details><summary>${icon("M8 5l7 7-7 7")}${question}</summary><p>${answer}</p></details>`).join("\n")}
+<div class="links"><a href="#career">${t("Мой путь до GigaChat 4", "My path to GigaChat 4")}${icon("M5 12h14m-6-6 6 6-6 6")}</a>${link("https://habr.com/ru/articles/1028688/", t("Интервью Хабру", "Habr interview (RU)"))}</div>
 </div>
 </section>
 <section id="services" class="scene" data-scene="camp">
@@ -258,8 +280,8 @@ ${button("watch", watch, `${reel}<span>${watch}<small>01:00</small></span>`, 'ar
 <section id="media" class="scene" data-scene="monument">
 <div class="copy">
 <h2>${media}</h2>
-<p>${t(`Об ИИ-агентах рассказываю с 2024 года. <a href="${firstTalk.url}">Доклад с GigaConf 2024</a> посмотрели ${early} ${plural(early, ["тысячу", "тысячи", "тысяч"])} раз. За 2025 год сделал больше 15 внешних докладов, а GigaAgent мы с командой показывали на конференциях от Петербурга до Владивостока.</p>
-<p>Доклады 2026 года посмотрели уже больше ${number(heard / 1000)} тысяч раз, а доклад о скиллах вошёл в тройку лучших на Agentic Dev Conf.`, `I have been speaking about AI agents since 2024: <a href="${firstTalk.url}">my GigaConf talk (RU)</a> has ${number(early * 1000)} views. In 2025 I gave more than 15 external talks, and my team and I showed GigaAgent at conferences from St\u00a0Petersburg to Vladivostok.</p>
+<p>${t(`Об ИИ-агентах рассказываю с 2024 года. <a href="${firstTalk.url}">Доклад с GigaConf 2024</a> посмотрели ${early} ${plural(early, ["тысячу", "тысячи", "тысяч"])} раз. В 2025 году мы с командой выступили с докладами больше 15 раз и показали GigaAgent на конференциях от Петербурга до Владивостока.</p>
+<p>Доклады 2026 года посмотрели уже больше ${number(heard / 1000)} тысяч раз, а доклад о скиллах вошёл в тройку лучших на Agentic Dev Conf.`, `My <a href="${firstTalk.url}">2024 GigaConf talk on AI agents (RU)</a> has ${number(early * 1000)} views. In 2025 my team and I gave over 15 public talks and demonstrated GigaAgent at conferences from St\u00a0Petersburg to Vladivostok.</p>
 <p>My 2026 talks already have more than ${number(heard)} views, and the one about skills was among the top three at Agentic Dev Conf.`)}</p>
 <h3>${t("Раньше рынка", "Ahead of the market")}</h3>
 <p>${t("Что я сделал или предсказал и когда то же самое вышло у других.", "What I built or predicted, and when others came out with the same.")}</p>
@@ -303,18 +325,23 @@ ${works.join("\n")}
 <div id="edge" aria-hidden="true"></div>
 <div class="copy">
 <h2>${career}</h2>
-<p class="lead">${t("В 2013 году мы показали куб, который умел поддерживать разговор. Сейчас я учу GigaChat доводить до конца задачи, на которые у человека ушли бы десятки шагов.", "In 2013 we showed a cube that could hold a conversation. Today I teach GigaChat to finish tasks that take a person dozens of steps.")}</p>
+<p class="lead">${t("Сначала мне хотелось, чтобы программа поняла, что я ей говорю. Потом стало интересно, сможет ли она сама сделать то, о чём я её прошу.", "At first I wanted a program to understand what I was saying. Then I wanted to know if it could actually do what I asked.")}</p>
 </div>
 <article class="mark" id="cubic">
-<p class="when">2012–2016</p>
-<h3>${t("Cubic, первая в мире умная колонка, с которой можно разговаривать", "Cubic, the world’s first smart speaker you could have a conversation with")}</h3>
-<p>${t("Я был сооснователем и директором по исследованиям. Первый говорящий куб мы показали 9 февраля 2013 года, за 21 месяц до анонса Amazon Echo. Cubic слышал своё имя через всю комнату, держал нить разговора и управлял домом. Компанию частично купили крупные российские игроки, часть команды ушла делать колонки в Яндекс.", "I was a co-founder and head of research. We showed the first talking cube on 9 February 2013, 21 months before Amazon announced Echo. Cubic heard its name across the room, kept track of the conversation and ran the house. Large Russian companies bought parts of the business, and some of the team went on to build speakers at Yandex.")}</p>
-<div class="links">${link("https://youtu.be/PFFYTygZ2Vs", t("Первый куб, 2013", "The first cube, 2013"))}${link("https://youtu.be/SGBSIabp2eg", t("Ролик", "Film"))}${link("https://habr.com/ru/companies/cubicrobotics/articles/215555/", t("Как мы его делали", "How we made it (RU)"))}</div>
+<p class="when">2012–2019 · Cubic Robotics</p>
+<h3>${t("Cubic за 21 месяц до Amazon Echo", "Cubic, 21 months before Amazon Echo")}</h3>
+<p>${t('Я стал сооснователем Cubic и возглавил исследования. В феврале 2013 года мы показали умную колонку, которая слышала своё имя через всю комнату. Наша голосовая ОС V.O.I.S. учитывала предыдущие реплики, чтобы выбрать и запустить нужную программу. В 2015 году мы <a href="https://www.rbc.ru/magazine/2018/11/5bc4b6ca9a79479e46f0cf6f">собрали 185 тысяч долларов</a> на Indiegogo. Позже переключились на речевую платформу для бизнеса.', 'I co-founded Cubic and led research. In February 2013 we showed a smart speaker that could hear its name from across the room. Our voice operating system, V.O.I.S., used the conversation so far to decide which program to run. In 2015 we <a href="https://www.rbc.ru/magazine/2018/11/5bc4b6ca9a79479e46f0cf6f">raised $185,000</a> on Indiegogo. We later shifted to a speech platform for businesses.')}</p>
+<div class="links">${link("https://youtu.be/PFFYTygZ2Vs", t("Первый куб, 2013", "First demo, 2013"))}${link("https://youtu.be/SGBSIabp2eg", t("Ролик", "Film"))}${link("https://patents.google.com/patent/WO2015147702A1/" + lang, t("Патентная заявка", "Patent application"))}</div>
+</article>
+<article class="mark" id="coach">
+<p class="when">2019–2021 · The Coach</p>
+<h3>${t("Чат-бот на каждый день", "A chatbot for daily habits")}</h3>
+<p>${t("В The Coach я пришёл первым инженером и возглавил разработку ИИ. Мы делали мобильное приложение, в котором чат-бот помогал людям вырабатывать полезные привычки. Я спроектировал сервис и с нуля написал движок диалогов. Вместе с командой мы вывели приложение на международный рынок.", "I joined The Coach as its first engineer and Head of AI. We built a mobile app where a chatbot helped people form healthy habits. I designed the service and wrote the conversation engine from scratch. Our team launched the app internationally.")}</p>
 </article>
 <article class="mark" id="sdk">
-<p class="when">2023–2026</p>
+<p class="when">2023–2026 · GigaChain</p>
 <h3><b>${millions(downloads.total)}</b> ${t("загрузок Python SDK для GigaChat", "downloads of the GigaChat Python SDK")}</h3>
-<p>${t(`Через этот открытый пакет GigaChat подключают к приложениям и агентам. Я запустил его в 2023 году и руководил разработкой в роли CTO GigaChain. ${millions(downloads.year)} загрузок пришлось на последний год, в ноябре пакет вошёл в 1,2% самых скачиваемых на PyPI.`, `This open package connects GigaChat to apps and agents. I started it in 2023 and led its development as CTO of GigaChain. ${millions(downloads.year)} of the downloads came in the last year, and in November it was among the top 1.2% of packages on PyPI.`)}</p>
+<p>${t(`В 2023 году в роли CTO GigaChain я запустил открытую библиотеку для подключения GigaChat к приложениям. Сам добавил поддержку GigaChat в <a href="https://github.com/assafelovic/gpt-researcher/pull/1095">GPT Researcher</a> и <a href="https://github.com/virattt/ai-hedge-fund/pull/414">AI Hedge Fund</a>. За последний год SDK скачали ${millions(downloads.year)} раз. В ноябре он вошёл в 1,2% самых скачиваемых пакетов PyPI.`, `As CTO of GigaChain, I launched an open-source library in 2023 that lets developers add GigaChat to their apps. I contributed GigaChat support to <a href="https://github.com/assafelovic/gpt-researcher/pull/1095">GPT Researcher</a> and <a href="https://github.com/virattt/ai-hedge-fund/pull/414">AI Hedge Fund</a>. The SDK had ${millions(downloads.year)} downloads in the last year. In November it ranked in the top 1.2% of PyPI packages by downloads.`)}</p>
 <p class="note">${t("Посчитано по открытым логам PyPI на", "Counted in the public PyPI logs on")} ${spell(downloads.day, lang)}${t(" года", "")}.</p>
 <div class="links">${link("https://github.com/ai-forever/gigachat", "gigachat")}${link("https://pepy.tech/projects/gigachat", t("Статистика загрузок", "Download statistics"))}</div>
 </article>
@@ -335,7 +362,7 @@ ${works.join("\n")}
 <div class="copy">
 <div class="arrival"><p>${t("Вершина", "Summit")} · 189 ${t("м", "m")}</p>
 ${button("postcard", card, icon("M2 4.5h20v15H2zM2 6l10 7 10-7M2 19l7-8m13 8-7-8") + card, 'aria-haspopup="dialog"')}</div>
-<h2>${contact}</h2>
+<h2>${t("Поговорим?", "Let’s talk")}</h2>
 <div class="address"><a class="email" href="mailto:${email}">${email}</a>
 ${button("copy", t("Скопировать почту", "Copy email address"), icon("M9 8h11v13H9zM5 16H4V3h11v1"), `data-copied="${t("Скопировано", "Copied")}" data-selected="${t("Адрес выделен", "Address selected")}"`)}
 <span role="status"></span></div>
@@ -347,5 +374,5 @@ ${button("copy", t("Скопировать почту", "Copy email address"), i
   return shell
     .replace('<html lang="ru">', `<html lang="${lang}">`)
     .replace("<!-- metadata -->", () => metadata)
-    .replace("<!-- portfolio -->", () => (en ? body : glue(body)).replace(/(GPT|ИИ|AI)-(?=[^<>]*<)|(harness|bench)-(?=[^<>]*<(?!\/h3))/g, "$&\u2060"));
+    .replace("<!-- portfolio -->", () => (en ? body : glue(body)).replace(/(GPT|ИИ|AI|[Чч]ат)-(?=[^<>]*<)|(harness|bench)-(?=[^<>]*<(?!\/h3))/g, "$&\u2060"));
 }

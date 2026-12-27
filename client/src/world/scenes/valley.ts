@@ -17,6 +17,7 @@ import { Waters } from "../waters";
 const START = 74,
   SPEAKER = 63,
   SDK = 52,
+  COACH = (SPEAKER + SDK) / 2,
   SCORES = 41,
   PASS = 25,
   /** Metres along the trail as the reader passes each landmark. The level stretches are rests. */
@@ -25,6 +26,8 @@ const START = 74,
     [["#career .copy", 0.5], 69],
     [["#cubic", 0.28], SPEAKER],
     [["#cubic", 0.77], SPEAKER],
+    [["#coach", 0.28], COACH],
+    [["#coach", 0.74], COACH],
     [["#sdk", 0.3], SDK],
     [["#sdk", 0.72], SDK],
     [["#gigachat4", 0.26], SCORES],
@@ -212,13 +215,13 @@ export function valley({ engine }: Kit): Scene {
       // Measure real lines, since a heading can be anywhere from one to four lines on a small screen.
       if (isTall(ratio)) {
         const height = engine.canvas.clientHeight || innerHeight;
-        captions = ["#career .copy", "#cubic", "#sdk", "#gigachat4"].map((id, i) => {
+        captions = ["#career .copy", "#cubic", "#coach", "#sdk", "#gigachat4"].map((id, i) => {
           const el = document.querySelector(id)!,
             box = el.getBoundingClientRect(),
             top = el.firstElementChild!.getBoundingClientRect().top,
             bottom = el.lastElementChild!.getBoundingClientRect().bottom,
             at = (point: number, down: number): Anchor => [id, (point - box.top + (0.5 - down) * height) / box.height];
-          return { in: at(top, 0.57), top: at(top, 0.06), end: at(bottom, 0.16), out: at(bottom, -0.09), lift: [0.11, 0.36, 0.28, 0.4][i] };
+          return { in: at(top, 0.57), top: at(top, 0.06), end: at(bottom, 0.16), out: at(bottom, -0.09), lift: [0.11, 0.36, 0.28, 0.28, 0.4][i] };
         });
       }
       const tall = isTall(ratio),
@@ -236,6 +239,7 @@ export function valley({ engine }: Kit): Scene {
         { at: ["#edge", 0.84], ...shoulder(72, 0, tall), fov, shift, mood: 1.15, veil: 0.3 },
         { at: ["#career .copy", 0.4], ...shoulder(69, 0, tall), fov, shift, mood: 1.12, veil: 0.34, rest: true },
         close(["#cubic", 0.5], SPEAKER, 1.1, 0.06),
+        close(["#coach", 0.5], COACH, 1.08, 0.1),
         close(["#sdk", 0.5], SDK, 1.05, 0.14),
         close(["#gigachat4", 0.5], SCORES, 1.02, 0.12),
         // The last pull back lifts us above the snow line and into the belly of the cloud.
@@ -297,14 +301,22 @@ export function valley({ engine }: Kit): Scene {
         follow = mixView(view, { ...view, eye, at: add(eye, polar(k.yaw, k.pitch), 50) }, near),
         // At each landmark the camera settles independently so we can inspect it while he approaches.
         first = smooth(0, 1, through(["#cubic", 0.05], ["#cubic", 0.29])),
-        second = smooth(0, 1, through(["#cubic", 0.8], ["#sdk", 0.27])),
+        // The Coach is halfway to the SDK. Pause the lens there for as long as he rests.
+        approach = smooth(0, 1, through(["#cubic", 0.8], ["#coach", 0.27])),
+        depart = smooth(0, 1, through(["#coach", 0.78], ["#sdk", 0.27])),
+        second = (approach + depart) / 2,
         third = smooth(0, 1, through(["#sdk", 0.78], ["#gigachat4", 0.24])),
         free = smooth(0, 1, through(["#gigachat4", 0.8], ["#contact", 0.06])),
         held = (at: Stop) => ({ ...view, ...post(at, ratio) }),
         shot = mixView(mixView(mixView(mixView(follow, held("speaker"), first), held("sdk"), second), held("scores"), third), view, free);
-      const rise = 0.75 * (sin(PI * second) + sin(PI * third));
+      const rise = 0.375 * (sin(PI * approach) + sin(PI * depart)) + 0.75 * sin(PI * third);
       shot.eye = add(shot.eye, [0, rise, 0]);
       shot.at = add(shot.at, [0, rise, 0]);
+      // The path dips below the line between these two viewpoints.
+      // Leave room below his boots for the caption on a phone.
+      const atCoach = approach - depart;
+      if (shot.shift) shot.shift[1] += (tall ? 0.29 : 0.24) * atCoach;
+      if (tall) shot.fov += 11 * atCoach;
       // On a phone each object climbs with its caption, keeping the face and the flags in clear sky.
       if (tall && shot.shift) {
         reading = 0;

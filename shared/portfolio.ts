@@ -119,6 +119,12 @@ const skills = [
   { id: "tech-7", name: "SDK/API design", proficiency: 0, category: "tech" },
   { id: "tech-8", name: "observability", proficiency: 0, category: "tech" },
 ];
+// The code-running bot appears in the conversation, the timeline and the reading list.
+export const codeBot = {
+  url: "https://habr.com/ru/articles/724012/",
+  date: "22.03.2023",
+  award: "https://habr.com/ru/specials/728404/",
+};
 const articles = [
   {
     id: "1",
@@ -156,8 +162,8 @@ const articles = [
       "Приделываем руки к ChatGPT: бот, который исполняет код в рантайме",
       "Giving ChatGPT hands: a bot that executes code at runtime",
     ],
-    url: "https://habr.com/ru/articles/724012/",
-    date: "2023",
+    url: codeBot.url,
+    date: codeBot.date,
     platform: "Habr",
   },
   {
@@ -338,8 +344,8 @@ const forecasts = [
   {
     sign: "Code",
     said: {
-      date: "22.03.2023",
-      url: "https://habr.com/ru/articles/724012/",
+      date: codeBot.date,
+      url: codeBot.url,
       text: ["Мой бот на GPT-4 сам пишет код, запускает его и чинит ошибки.", "My GPT-4 bot writes code, runs it and repairs its own errors."],
     },
     came: { date: "23.03.2023", url: "https://openai.com/index/chatgpt-plugins/", text: ["OpenAI анонсировала Code Interpreter.", "OpenAI announced Code Interpreter."] },

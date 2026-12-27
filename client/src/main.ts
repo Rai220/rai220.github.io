@@ -97,7 +97,7 @@ const trail = [
   [".hero", 0, 0], ["#about", 0, 1], ["#services", 0.7, 2], ["#best", 0.2, 12],
   ["#media", 0.2, 25], ["#projects", 0, 31], ["#projects", 0.87, 32],
   ["#research", 0.08, 45], [".play", 0.56, 46], ["#edge", 0, 100],
-  ["#cubic", 0.25, 125], ["#sdk", 0.25, 127], ["#gigachat4", 0.25, 130],
+  ["#cubic", 0.25, 125], ["#coach", 0.25, 126], ["#sdk", 0.25, 127], ["#gigachat4", 0.25, 130],
   ["#contact", 0, 135], ["#contact", 0.13, 151], ["#contact", 0.35, 189],
 ] as const;
 const path = trail.map(([selector, part, height], i) => ({
@@ -371,7 +371,7 @@ all<HTMLElement>(".formats li").forEach((el, i) => {
 });
 document.addEventListener("click", (e) => {
   const on = e.target as Element;
-  if (on.closest("a, button, input, label, dialog:not(#flight)") || getSelection()?.toString()) return;
+  if (on.closest("a, button, input, label, details, dialog:not(#flight)") || getSelection()?.toString()) return;
   world?.poke((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / $("#world").clientHeight) * 2);
 });
 

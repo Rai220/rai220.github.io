@@ -168,6 +168,13 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
     here = false,
     /** Nothing has been drawn since the reader came: whatever moves is already where it belongs. */
     fresh = true;
+  // When someone asks a question, the storyteller turns to them for his reply.
+  let asked = -99, reply = 0;
+  document.querySelectorAll<HTMLDetailsElement>("#about details").forEach((item) => {
+    item.ontoggle = () => {
+      if (item.open && here) asked = now;
+    };
+  });
   /** When each of the two was last called by a click. */
   const greeted = [-99, -99],
     seats = [LOG, CRATE],
@@ -176,7 +183,8 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
     embers: V3 = [FIRE[0], ground(...FIRE) + 0.45, FIRE[1]];
   /** One of the two on his seat. `hand` is the one we see best: with that one he explains, 0 left, 1 right. */
   const sit = (i: 0 | 1, hand: 0 | 1, feet: [V3, V3], time: number, wave: number, eye: V3): Stance => {
-    const seat = seats[i], { yaw } = seat, says = speaks(time), s = says[i] * (1 - wave), hears = says[1 - i], side = hand ? 1 : -1,
+    const seat = seats[i], { yaw } = seat, says = speaks(time),
+      s = mix(says[i], 1 - i, reply) * (1 - wave), hears = mix(says[1 - i], i, reply), side = hand ? 1 : -1,
       seen = ground(seat.at[0], seat.at[2]) + seat.at[1],
       // He nods now and then while he listens, and looks away for a thought while he speaks.
       nod = 0.16 * hears * max(0, sin(time * 5.2 + i)) * smooth(0.5, 0.8, sin(time * 0.83 + i * 2)),
@@ -193,7 +201,7 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
       // Hips rest on the seat wherever the feet stand.
       hips: seen + 0.09 + BUILD.ankle - min(feet[0][1], feet[1][1]),
       lean: 0.31 + 0.1 * s - 0.09 * hears + 0.01 * sin(time * 0.9 + i), sway: 0.012 * sin(time * 0.37 + i),
-      look: wave > 0.05 ? eye : add(mix3(embers, faces[1 - i], max(s, hears) * (1 - away)), [0, -nod, 0]),
+      look: wave > 0.05 || (!i && reply > 0.1) ? eye : add(mix3(embers, faces[1 - i], max(s, hears) * (1 - away)), [0, -nod, 0]),
       hands, tell, wave, staff: null,
     };
   };
@@ -215,6 +223,7 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
     },
     leave() {
       here = false;
+      asked = -99;
       models.forEach((m) => (m.live = 0));
       friend.model.live = 0;
       engine.solids = engine.solids.filter((f) => f !== tents.draw);
@@ -286,6 +295,7 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
       });
 
       // Called by a click, he turns round and waves.
+      reply = still ? 0 : smooth(0, 0.5, time - asked) * smooth(6, 5, time - asked);
       const clock = still ? HELD : time,
         [his, theirs] = [0, 1].map((i) => (still ? 0 : calls(i)));
       if (mine) {

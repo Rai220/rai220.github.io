@@ -1,12 +1,14 @@
 # Konstantin Krestnikov · [krestnikov.org](https://krestnikov.org/)
 
-A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built around a climb. A robot in an orange scarf sets out from a wooden pier under the stars. The lights along the trail lead past the campfire, an open-air cinema and a mosaic wall. Above the dunes are the salt flat and the final stretch of the trail. The robot follows the milestones of Konstantin’s career from Cubic through the Python SDK to GigaChat 4, then emerges above the clouds at sunrise. The summit stands 189 metres above the lake.
+A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built around a climb. A robot in an orange scarf sets out from a wooden pier under the stars. The lights along the trail lead past the campfire, an open-air cinema and a mosaic wall. Above the dunes are the salt flat and the final stretch of the trail. The story starts with the chatbot Konstantin wrote in seventh grade. On the trail the robot passes Cubic, The Coach, the Python SDK and GigaChat 4, then emerges above the clouds at sunrise. The summit stands 189 metres above the lake.
 
 Each stack of stones represents a benchmark score. On the salt flat, each ball stands for one per cent of probability in the NeurIPS experiment. In the gallery, each small cube in the SDK sculpture stands for a thousand downloads.
 
-[Lake on desktop](docs/desktop.jpg) · [Route map](docs/route.jpg) · [Summit on desktop](docs/desktop-summit.jpg) · [Lake on mobile](docs/mobile.jpg) · [Summit on mobile](docs/mobile-summit.jpg)
+[Lake on desktop](docs/desktop.jpg) · [Campfire](docs/campfire.jpg) · [Route map](docs/route.jpg) · [Summit on desktop](docs/desktop-summit.jpg) · [Lake on mobile](docs/mobile.jpg) · [Summit on mobile](docs/mobile-summit.jpg)
 
 Open the [illustrated map](https://krestnikov.org/#route) from the header or the altitude profile. Each of its nine markers links to a stop on the page. You can move between them with the arrow keys. In the dunes, pick a sculpture from the thumbnail strip to see that project.
+
+Open a question [by the fire](https://krestnikov.org/#about) to hear how the cube asked follow-up questions, when a bot began running Python or how an agent fared in competition. The replies are part of the page, so you can read them with JavaScript disabled. With animation enabled the robot turns to the reader as it answers.
 
 Choose **Watch flight** at the lake for a one-minute tour through eight chapters. Pause, scrub, skip chapters or follow the caption link straight to the relevant section. The camera button saves the current view as a JPEG without the controls. At the lake, touch the sky to start a meteor shower or the water to send ripples across the reflection.
 
@@ -125,4 +127,9 @@ Headings use Roboto Flex with its width axis, text uses Geologica. Both are serv
 
 - [NeurIPS 2026 poster](https://neurips.cc/virtual/2026/poster/151250), [revised paper](https://arxiv.org/abs/2603.11749) and [author’s announcement](https://t.me/robofuture/173). The experiment on the salt flat uses Table 1 of version 4.
 - [GigaChat 4 responsibilities](https://t.me/robofuture/187) and [team report](https://github.com/salute-developers/gigachat4)
-- Cubic: [the first talking cube, 9 February 2013](https://youtu.be/PFFYTygZ2Vs), [how it was made](https://habr.com/ru/companies/cubicrobotics/articles/215555/) and [the interview](https://habr.com/ru/articles/1028688/) in which the owner calls it the first smart speaker in the world. [Amazon Echo](https://techcrunch.com/2014/11/06/amazon-echo/) was announced on 6 November 2014.
+- The [Habr interview](https://habr.com/ru/articles/1028688/) covers the school programs and GigaChain. Konstantin confirmed that he started writing chatbots in seventh grade.
+- The [Cubic demo on 9 February 2013](https://youtu.be/PFFYTygZ2Vs) preceded the [Amazon Echo announcement](https://techcrunch.com/2014/11/06/amazon-echo/) by 21 months. The team [explained the screenless interface](https://habr.com/ru/companies/cubicrobotics/articles/215555/). See also [V.O.I.S.](https://www.cnews.ru/news/top/v_rossii_sozdana_golosovaya_operatsionnaya), the [published application](https://patents.google.com/patent/WO2015147702A1/en) and [RBC on the Indiegogo campaign and the shift to software](https://www.rbc.ru/magazine/2018/11/5bc4b6ca9a79479e46f0cf6f). The Cubic dates cover Konstantin’s work at the company, including its software period.
+- The [earlier portfolio](https://github.com/Rai220/rai220.github.io/blob/b07851608b91889c323dbcb46cabaa7c17285cd8/client/src/components/AboutSection.tsx#L189-L194) records the Head of AI role at The Coach.
+- Habr published [the code-running bot](https://habr.com/ru/articles/724012/) and [the Machine Learning season results](https://habr.com/ru/specials/728404/).
+- [Enterprise RAG Challenge 3 results](https://erc.timetoact-group.at/assets/erc3.html) and [agent source](https://github.com/Rai220/ERC3_AI_Agent)
+- [GPT Researcher model support](https://github.com/assafelovic/gpt-researcher/pull/1095), [embeddings](https://github.com/assafelovic/gpt-researcher/pull/1280) and [AI Hedge Fund integration](https://github.com/virattt/ai-hedge-fund/pull/414)

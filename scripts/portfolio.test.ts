@@ -134,6 +134,25 @@ test("Every page is complete before any script runs", async () => {
   }
 });
 
+test("The school story and campfire conversation work in both languages without scripts", async () => {
+  for (const path of PAGES) {
+    const html = (await readFile(base + path + "index.html", "utf8")).replaceAll("\u00a0", " ").replaceAll("\u2060", "");
+    const grade = path.endsWith("/en/") ? "seventh grade" : "седьмом классе";
+    const intro = html.match(/<div class="intro">[^]*?<div class="actions">/)?.[0];
+    assert.ok(intro?.includes(grade));
+    const camp = html.match(/<section id="about"[^]*?<\/section>/)?.[0] ?? "";
+    assert.ok(camp.includes(grade));
+    const answers = [...camp.matchAll(/<details><summary>([^]*?)<\/summary><p>([^]*?)<\/p><\/details>/g)];
+    assert.equal(answers.length, 3);
+    for (const [, question, answer] of answers) {
+      assert.match(question, /\?$/);
+      assert.match(answer, /<a href="https:\/\//);
+    }
+    assert.match(html, /id="coach"[^]*?2019–2021 · The Coach/);
+    assert.ok(html.includes('href="https://habr.com/ru/specials/728404/"'));
+  }
+});
+
 test("Local assets exist and the page stays light", async () => {
   const html = await readFile(base + "/index.html", "utf8");
   for (const [, file] of html.matchAll(
@@ -180,7 +199,7 @@ test("The ascent starts at the lake and ends on the summit in both languages", a
     const menu = html.match(/<nav id="nav">[^]*?<\/nav>/)?.[0] ?? "";
     assert.deepEqual(Array.from(menu.matchAll(/href="#([^"]+)"/g), m => m[1]), stops);
     let previous = -1;
-    for (const id of [...stops.slice(0, -1), "cubic", "sdk", "gigachat4", "contact"]) {
+    for (const id of [...stops.slice(0, -1), "cubic", "coach", "sdk", "gigachat4", "contact"]) {
       const here = html.indexOf('id="' + id + '"');
       assert.ok(here > previous, id + " is missing or out of order");
       previous = here;
