@@ -5,6 +5,18 @@ export const paper = {
   review: "https://openreview.net/forum?id=bmm89qsE0w",
   talk: "https://youtu.be/Dc98b88qdJg",
 };
+/**
+ * Downloads of the `gigachat` package from PyPI: all of them, and those of the last year.
+ * `npx tsx scripts/downloads.ts` counts them again in the public logs.
+ */
+export const downloads = { total: 2186814, year: 1538397, day: "25.12.2026" };
+/** Agentic benchmarks of GigaChat 3.5 Ultra and GigaChat 4 708B in per cent, from the technical report. */
+export const scores: [name: string, before: number, after: number][] = [
+  ["CoworkBench", 25, 83],
+  ["Terminal-Bench 2.0", 30.3, 71.3],
+  ["NL2Repo", 5, 30.9],
+  ["SWE-bench Verified", 64.7, 80.9],
+];
 const projects = [
   {
     id: "7",
@@ -30,8 +42,8 @@ const projects = [
     id: "1",
     title: "gigachat",
     description: [
-      "Официальный Python SDK для GigaChat. Более миллиона загрузок на PyPI.",
-      "The official GigaChat Python SDK with over one million downloads on PyPI.",
+      "Официальный Python SDK для GigaChat. Больше двух миллионов загрузок с PyPI.",
+      "The official GigaChat Python SDK with over two million downloads on PyPI.",
     ],
     tech: ["Python", "SDK", "API"],
     language: "Python",
@@ -43,7 +55,7 @@ const projects = [
     title: "GigaChain",
     description: [
       "Инструменты для создания приложений и ИИ-агентов на базе GigaChat.",
-      "Platform for LLM apps and AI agents: tools, memory, orchestration, integrations.",
+      "Tools for building applications and AI agents on GigaChat.",
     ],
     tech: ["Python", "LangChain", "LLM", "Agents"],
     language: "Python",
@@ -55,7 +67,7 @@ const projects = [
     title: "gpt2giga",
     description: [
       "Прокси для подключения GigaChat к инструментам с поддержкой OpenAI API.",
-      "Proxy that adds GigaChat support to any tool using the OpenAI API.",
+      "A proxy that connects GigaChat to tools that support the OpenAI API.",
     ],
     tech: ["Python", "Proxy", "API"],
     language: "Python",
@@ -85,18 +97,6 @@ const projects = [
     language: "Python",
     url: "https://github.com/Rai220/gigachain_telegram_bot",
     tags: ["telegram", "support", "agents"],
-  },
-  {
-    id: "6",
-    title: "agents_debates",
-    description: [
-      "Мультиагентная система дебатов — AI-агенты ведут аргументированную дискуссию.",
-      "Multi-agent debate system — AI agents argue a given topic.",
-    ],
-    tech: ["Python", "Multi-Agent", "LLM"],
-    language: "Python",
-    url: "https://github.com/Rai220/agents_debates",
-    tags: ["multi-agent", "research"],
   },
 ];
 const skills = [
@@ -173,7 +173,7 @@ const articles = [
   {
     id: "6",
     title: [
-      "Черное Зеркало своими руками — обучаем бота на базе истории чатов",
+      "Черное Зеркало своими руками — обучаем бота на базе своей истории чатов",
       "Black Mirror DIY — training a bot on your chat history",
     ],
     url: "https://habr.com/ru/articles/453314/",
@@ -183,13 +183,27 @@ const articles = [
 ];
 const videos = [
   {
+    id: "5",
+    date: "19.12.2026",
+    thumbnail: "https://i.ytimg.com/vi/Cr7MtQMvYZY/mqdefault.jpg",
+    url: "https://youtu.be/Cr7MtQMvYZY",
+    views: 24800,
+    talk: true,
+    title: [
+      "Оператор агентов — как я веду 30 проектов параллельно",
+      "Agent operator: how I run 30 projects in parallel",
+    ],
+  },
+  {
     id: "4",
     date: "26.09.2026",
     thumbnail: "https://i.ytimg.com/vi/Dc98b88qdJg/mqdefault.jpg",
     url: paper.talk,
+    views: 13800,
+    talk: true,
     title: [
-      "Сжатие приводит к истине? Как LLM выбирает, во что верить",
-      "Does compression lead to truth? How LLMs choose what to believe",
+      "90% данных с ошибками, а LLM всё равно выбирает правду",
+      "90% of the data is wrong, and the LLM still picks the truth",
     ],
   },
   {
@@ -200,6 +214,8 @@ const videos = [
     ],
     thumbnail: "https://i.ytimg.com/vi/a-NIeMB-Hj8/mqdefault.jpg",
     url: "https://youtu.be/a-NIeMB-Hj8",
+    views: 96300,
+    talk: true,
     date: "04.07.2026",
   },
   {
@@ -210,6 +226,8 @@ const videos = [
     ],
     thumbnail: "https://i.ytimg.com/vi/OSG05Xq7np4/mqdefault.jpg",
     url: "https://youtu.be/OSG05Xq7np4",
+    views: 43100,
+    talk: true,
     date: "27.05.2026",
   },
   {
@@ -220,7 +238,21 @@ const videos = [
     ],
     thumbnail: "https://i.ytimg.com/vi/DAbTMw8vn04/mqdefault.jpg",
     url: "https://youtu.be/DAbTMw8vn04",
+    views: 12400,
+    talk: false,
     date: "21.05.2026",
+  },
+  {
+    id: "6",
+    title: [
+      "AI-агенты: что это и как их делать",
+      "AI agents: what they are and how to build them",
+    ],
+    thumbnail: "https://i.ytimg.com/vi/Xz9cr3aC7eI/mqdefault.jpg",
+    url: "https://youtu.be/Xz9cr3aC7eI",
+    views: 23200,
+    talk: true,
+    date: "04.07.2024",
   },
 ];
 const posts = [
@@ -252,15 +284,6 @@ const posts = [
     date: "11.2026",
   },
   {
-    id: "176",
-    url: "https://t.me/robofuture/176",
-    title: [
-      "Проверяю Fable 5.2 на korovany_bench",
-      "Testing Fable 5.2 on korovany_bench",
-    ],
-    date: "11.2026",
-  },
-  {
     id: "173",
     url: "https://t.me/robofuture/173",
     title: [
@@ -270,21 +293,12 @@ const posts = [
     date: "09.2026",
   },
   {
-    id: "3",
-    title: [
-      "korovany_bench — самый честный бенчмарк кодовых моделей",
-      "korovany_bench — the most honest coding-model benchmark",
-    ],
-    date: "07.2026",
-    url: "https://t.me/robofuture/162",
-  },
-  {
     id: "1",
     title: [
       "AI + генетика — личный генетический консультант на базе агента",
       "AI + genetics — a personal genome consultant built with agents",
     ],
-    date: "07.2026",
+    date: "06.2026",
     url: "https://t.me/robofuture/157",
   },
   {
@@ -295,6 +309,57 @@ const posts = [
     ],
     date: "04.2026",
     url: "https://t.me/robofuture/147",
+  },
+];
+
+/**
+ * What was built or predicted early, and when others came out with it. Both sides need a public source with a date.
+ * `sign` is the picture the mosaic shows for it, see client/src/world/pictures.ts.
+ */
+const forecasts = [
+  {
+    sign: "Speaker",
+    said: {
+      date: "09.02.2013",
+      url: "https://youtu.be/PFFYTygZ2Vs",
+      text: ["Собрали говорящий куб: ставишь его дома и разговариваешь.", "We built a talking cube to keep at home and have a conversation with."],
+    },
+    came: { date: "06.11.2014", url: "https://techcrunch.com/2014/11/06/amazon-echo/", text: ["Amazon показала колонку Echo.", "Amazon announced the Echo speaker."] },
+  },
+  {
+    sign: "Game",
+    said: {
+      date: "31.10.2019",
+      url: "https://t.me/robofuture/14",
+      text: ["Целая игра с графикой, физикой и правилами поместится в одну нейросеть.", "A whole game with its graphics, physics and rules will fit into one neural network."],
+    },
+    came: { date: "27.08.2024", url: "https://arxiv.org/abs/2408.14837", text: ["GameNGen: нейросеть сама рисует Doom, и в него можно играть.", "GameNGen: a neural network draws a playable Doom by itself."] },
+  },
+  {
+    sign: "Robot",
+    said: {
+      date: "08.11.2019",
+      url: "https://t.me/robofuture/22",
+      text: ["Через 1–3 года выйдет домашний робот дешевле $1000.", "A home robot for less than $1,000 will come out in one to three years."],
+    },
+    came: { date: "28.09.2021", url: "https://www.aboutamazon.com/news/devices/meet-astro-a-home-robot-unlike-any-other", text: ["Amazon представила робота Astro за $999,99.", "Amazon introduced the Astro robot for $999.99."] },
+  },
+  {
+    sign: "Code",
+    said: {
+      date: "22.03.2023",
+      url: "https://habr.com/ru/articles/724012/",
+      text: ["Мой бот на GPT-4 сам пишет код, запускает его и чинит ошибки.", "My GPT-4 bot writes code, runs it and repairs its own errors."],
+    },
+    came: { date: "23.03.2023", url: "https://openai.com/index/chatgpt-plugins/", text: ["OpenAI анонсировала Code Interpreter.", "OpenAI announced Code Interpreter."] },
+  },
+  {
+    sign: "Bridge",
+    said: {
+      date: "01.12.2026",
+      url: "https://t.me/robofuture/189",
+      text: ["После программистов и математиков ИИ возьмётся за инженеров: промышленный дизайн, строительство, схемотехнику.", "After programmers and mathematicians, AI will turn to engineers: industrial design, construction, circuits."],
+    },
   },
 ];
 
@@ -321,13 +386,14 @@ function localize(lang: "ru" | "en") {
     })),
     posts: posts.map(translate),
     videos: videos.map(translate),
+    forecasts: forecasts.map(({ said, came, ...rest }) => ({ ...rest, said: { ...said, text: said.text[index] }, ...(came && { came: { ...came, text: came.text[index] } }) })),
     skills,
     stats: [
       {
         id: "2",
         label: index ? "GigaChat SDK downloads" : "загрузок GigaChat SDK",
-        value: 1000000,
-        displayValue: "1M+",
+        value: downloads.total,
+        displayValue: `${(downloads.total / 1e6).toFixed(1)}M`,
       },
       {
         id: "3",

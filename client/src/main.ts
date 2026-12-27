@@ -1,0 +1,402 @@
+import type { World } from "./world";
+
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const all = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
+const root = document.documentElement;
+root.classList.add("js");
+const english = root.lang === "en";
+let world: World | null = null;
+
+// Header: menu, language link that keeps the reader's place, current section.
+const menu = $<HTMLButtonElement>("#menu"),
+  language = $<HTMLAnchorElement>(".language");
+const close = () => menu.setAttribute("aria-expanded", "false");
+const stops = all(".scene, .mark, .work");
+/** The other language opens where the reader is, in this tab or in a new one. */
+const follow = () => {
+  const here = stops.filter((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top < innerHeight / 2 && bottom > innerHeight / 2;
+  });
+  language.hash = here.pop()?.id ?? "";
+};
+for (const when of ["pointerdown", "click"]) language.addEventListener(when, follow);
+menu.onclick = () => {
+  const open = menu.getAttribute("aria-expanded") !== "true";
+  menu.setAttribute("aria-expanded", String(open));
+  // The links stand before the button in the document, so the next Tab would pass them by.
+  if (open) $("#nav a").focus();
+};
+document.addEventListener("click", (e) => {
+  if (!menu.contains(e.target as Node)) close();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+    close();
+    menu.focus();
+  }
+});
+$("header").addEventListener("focusout", (e) => {
+  if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) close();
+});
+
+// The curve in the corner: loss falls as the page does.
+const scenes = all(".scene"),
+  links = all<HTMLAnchorElement>("#nav a"),
+  loss = $("#meter b"),
+  run = $<SVGPathElement>("#meter .run"),
+  dot = $<SVGCircleElement>("#meter circle"),
+  intro = $(".intro"),
+  afield = all("#projects > .copy, .work");
+// Phones tint their status bar with the sky of the current place.
+const theme = $<HTMLMetaElement>('meta[name="theme-color"]'),
+  /** Sky at the upper edge of the picture, on wide and on upright screens. */
+  SKY: Record<string, string> = {
+    summit: "#1c5c68",
+    valley: "#94cbd0",
+    flat: "#a4d5e4",
+    dunes: "#7a5570",
+    monument: "#37305f",
+    camp: "#0c2239",
+    lake: "#071429",
+  },
+  TALL: Record<string, string> = {
+    summit: "#91938c",
+    valley: "#b4cfd5",
+    flat: "#dbe2e5",
+    dunes: "#e2a49b",
+    monument: "#7a416e",
+    camp: "#21323f",
+    lake: "#172f48",
+  };
+const curve = (t: number) => 4.72 * Math.exp(-4.1 * t) * (1 - t) + 0.16 * Math.exp(-3 * t) * (1 - t) * Math.sin(t * 71) * Math.sin(t * 23 + 1);
+const at = (t: number) => [t * 156 + 2, 41 - Math.max(0, curve(t)) * 8.1];
+$("#meter .track").setAttribute(
+  "d",
+  "M" + Array.from({ length: 121 }, (_, i) => at(i / 120).map((v) => v.toFixed(1)).join()).join("L"),
+);
+run.setAttribute("d", $("#meter .track").getAttribute("d")!);
+run.setAttribute("pathLength", "1");
+let pending = 0,
+  before = scrollY;
+function place() {
+  pending = 0;
+  if (Math.abs(scrollY - before) > 6) {
+    root.classList.toggle("down", scrollY > before && scrollY > innerHeight * 0.4);
+    before = scrollY;
+  }
+  const t = Math.min(1, Math.max(0, scrollY / (root.scrollHeight - innerHeight || 1)));
+  root.classList.toggle("moved", scrollY > innerHeight * 0.3);
+  const [x, y] = at(t);
+  dot.setAttribute("cx", String(x));
+  dot.setAttribute("cy", String(y));
+  run.style.strokeDasharray = t + " 1";
+  loss.textContent = Math.max(0, curve(t)).toFixed(t > 0.985 ? 3 : 2);
+  intro.style.setProperty("--here", String(Math.max(0, Math.min(1, 1.5 - (scrollY / innerHeight) * 5.5))));
+  // Words over the dunes are there while the picture keeps a calm place for them: in the shade at the bottom,
+  // on wide screens beside the work. Before they would cross sails, stone or bright sand they are gone.
+  const tall = innerWidth / innerHeight < 0.85,
+    rest = innerHeight - parseFloat(getComputedStyle(afield[0]).paddingBottom);
+  afield.forEach((el, i) => {
+    const low = el.lastElementChild!.getBoundingClientRect().bottom,
+      top = el.firstElementChild!.getBoundingClientRect().top,
+      // The first of them is solid where a link leaves it, whatever the size of the window.
+      here = !i ? 1 - (rest - low) / innerHeight / 0.12 : 9 * (tall ? top / innerHeight - 0.36 : 0.29 - Math.abs((top + low) / 2 / innerHeight - 0.38));
+    el.style.setProperty("--here", Math.max(0, Math.min(1, here)).toFixed(2));
+    // What cannot be seen must not catch a click that was meant for the picture.
+    el.style.pointerEvents = here > 0.05 ? "" : "none";
+  });
+  let current = scenes[0];
+  for (const s of scenes) if (s.getBoundingClientRect().top < innerHeight * 0.45) current = s;
+  // The way out of the summit leads through white cloud, where only dark words can be read.
+  const place = current === scenes[0] && scrollY > innerHeight * 0.52 ? "valley" : current.dataset.scene!,
+    dark = /valley|flat/.test(place);
+  document.body.dataset.tone = dark ? "dark" : "light";
+  theme.content = (innerWidth / innerHeight < 0.85 ? TALL : SKY)[place];
+  for (const el of [$("header"), $("#meter")]) el.dataset.scene = place;
+  for (const a of links) {
+    if (a.hash === "#" + current.id) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  }
+}
+const queue = () => (pending ||= requestAnimationFrame(place));
+addEventListener("scroll", queue, { passive: true });
+addEventListener("resize", queue);
+place();
+
+// Headings arrive squeezed and stretch to full width. Their final lines are worked out
+// first, so the text below never moves while they do.
+const headings = all("h2"),
+  calm = matchMedia("(prefers-reduced-motion: reduce)");
+function compress(h: HTMLElement) {
+  const text = h.textContent!.trim(),
+    range = document.createRange(),
+    lines: string[] = [];
+  h.textContent = text;
+  h.classList.add("seen");
+  h.style.transition = "none";
+  let top = NaN;
+  for (const { 0: word, index } of text.matchAll(/\S+/g)) {
+    range.setStart(h.firstChild!, index);
+    range.setEnd(h.firstChild!, index + word.length);
+    const y = range.getBoundingClientRect().top;
+    if (Math.abs(y - top) < 4) lines[lines.length - 1] += " " + word;
+    else lines.push(word);
+    top = y;
+  }
+  h.replaceChildren(
+    ...lines.flatMap((line, i) => {
+      const span = document.createElement("span");
+      span.className = "line";
+      span.textContent = line;
+      return i ? [" ", span] : [span];
+    }),
+  );
+  h.classList.remove("seen");
+  void h.offsetWidth;
+  h.style.transition = "";
+}
+const seen = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries)
+      if (isIntersecting) {
+        target.classList.add("seen");
+        seen.unobserve(target);
+        // Back to plain text once it has arrived, so it can wrap freely again.
+        setTimeout(() => (target.textContent = target.textContent), 1300);
+      }
+  },
+  { rootMargin: "0px 0px -12% 0px" },
+);
+if (calm.matches) for (const h of headings) h.classList.add("seen");
+else
+  document.fonts.ready.then(() => {
+    for (const h of headings) {
+      if (h.getBoundingClientRect().top > 0) compress(h);
+      seen.observe(h);
+    }
+  });
+let width = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === width || calm.matches) return;
+  width = innerWidth;
+  for (const h of headings) if (!h.classList.contains("seen")) compress(h);
+});
+
+// Media lists.
+const filters = all<HTMLButtonElement>(".filters button");
+const show = (chosen: HTMLButtonElement) => {
+  for (const b of filters) {
+    b.setAttribute("aria-pressed", String(b === chosen));
+    document.getElementById(b.getAttribute("aria-controls")!)!.hidden = b !== chosen;
+  }
+  dispatchEvent(new Event("resize"));
+};
+for (const b of filters) b.onclick = () => show(b);
+show(filters[0]);
+
+// Table 1 of the paper: share of probability on the correct answer, per cent.
+const TABLE = { random: [18.6, 31.6, 44.1, 59.0], coherent: [43.5, 45.8, 46.4, 48.8] };
+const SIZES = ["3.5M", "12M", "26M", "86M"];
+type Errors = keyof typeof TABLE;
+let errors: Errors = "random",
+  shown = 59;
+const slider = $<HTMLInputElement>(".size input"),
+  share = $<HTMLOutputElement>("#share"),
+  { rivals, verdicts } = JSON.parse($("#findings").textContent!) as { rivals: Record<Errors, string>; verdicts: Record<"most" | "less" | "even", string> };
+function experiment() {
+  const size = slider.valueAsNumber,
+    to = TABLE[errors][size],
+    from = shown,
+    began = performance.now();
+  slider.setAttribute("aria-valuetext", english ? SIZES[size] : SIZES[size].replace(".", ","));
+  for (const b of all(".errors button")) b.setAttribute("aria-pressed", String(b.dataset.errors === errors));
+  $("#who").textContent = rivals[errors];
+  $("#right").textContent = String(Math.round(to));
+  $("#wrong").textContent = String(100 - Math.round(to));
+  $("#verdict").textContent = verdicts[errors === "coherent" ? "even" : to > 50 ? "most" : "less"];
+  world?.experiment(errors, size, to);
+  const count = (now: number) => {
+    const t = Math.min(1, (now - began) / 900),
+      v = from + (to - from) * (1 - (1 - t) ** 3);
+    if (TABLE[errors][slider.valueAsNumber] !== to) return;
+    shown = v;
+    share.textContent = english ? v.toFixed(1) + "%" : v.toFixed(1).replace(".", ",") + "%";
+    if (t < 1) requestAnimationFrame(count);
+  };
+  requestAnimationFrame(count);
+}
+for (const b of all<HTMLButtonElement>(".errors button"))
+  b.onclick = () => {
+    errors = b.dataset.errors as Errors;
+    experiment();
+  };
+slider.oninput = experiment;
+
+// Pointing at a project stirs the work that stands for it.
+all<HTMLElement>(".work").forEach((el, i) => {
+  el.addEventListener("pointerenter", () => world?.hover(i));
+  el.addEventListener("focusin", () => world?.hover(i));
+});
+// The mosaic shows the row the reader points at, and its own picture when he points at none.
+const rows = all<HTMLElement>(".row");
+const screen = (row?: HTMLElement | null) =>
+  world?.screen(row?.dataset.still ?? null, row?.textContent ?? "", row?.dataset.sign ?? row?.querySelector("small")?.textContent ?? "");
+for (const row of rows) {
+  row.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && screen(row));
+  row.addEventListener("focusin", () => screen(row));
+}
+for (const list of all(".list, .talks, .pairs")) {
+  list.addEventListener("pointerleave", () => screen());
+  list.addEventListener("focusout", () => screen());
+}
+// Fingers cannot hover: there the wall shows the row that passes through the middle of the text.
+// On upright screens the wall fills the upper half, so words fade out before they would cross it.
+const touch = matchMedia("(hover: none)"),
+  upright = matchMedia("(max-aspect-ratio: 17/20)"),
+  words = all("#media .copy > :not(.list, .talks, .pairs), #media .row");
+let reading: HTMLElement | undefined,
+  looked = 0;
+function look() {
+  looked = 0;
+  if (touch.matches) {
+    const line = innerHeight * 0.7,
+      row = rows.find((r) => {
+        const b = r.getBoundingClientRect();
+        return b.height && b.top < line && b.bottom >= line;
+      });
+    if (row !== reading) screen((reading = row));
+  }
+  if (!upright.matches) return;
+  const middles = words.map((el) => el.getBoundingClientRect()).map((b) => b.top + b.height / 2);
+  words.forEach((el, i) => el.classList.toggle("under", middles[i] < innerHeight * 0.46));
+}
+const glance = () => (looked ||= requestAnimationFrame(look));
+addEventListener("scroll", glance, { passive: true });
+addEventListener("resize", glance);
+all<HTMLElement>(".formats li").forEach((el, i) => {
+  el.addEventListener("pointerenter", () => world?.tent(i));
+  el.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") world?.tent(-1);
+  });
+});
+document.addEventListener("click", (e) => {
+  const on = e.target as Element;
+  if (on.closest("a, button, input, label") || getSelection()?.toString()) return;
+  world?.poke((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / $("#world").clientHeight) * 2);
+});
+
+// Sound is the reader's choice. It is remembered for this visit as a wish, shown as a dot on the
+// button; a page never starts to play by itself.
+const sound = $<HTMLButtonElement>("#sound");
+function hear(on: boolean, again = false) {
+  sound.setAttribute("aria-pressed", String(on));
+  sound.toggleAttribute("data-wanted", again);
+  sound.title = sound.dataset[on ? "on" : again ? "again" : "off"]!;
+}
+const wish = (on?: boolean) => {
+  try {
+    if (on !== undefined) sessionStorage.setItem("sound", on ? "wanted" : "");
+    return sessionStorage.getItem("sound") === "wanted";
+  } catch {
+    return false;
+  }
+};
+hear(false, wish());
+sound.onclick = () => {
+  const on = sound.getAttribute("aria-pressed") !== "true";
+  hear(on);
+  wish(on);
+  world?.sound(on).catch(() => hear(false));
+};
+
+/** What is being read: the words nearest to the middle of the window, how far down in them it is, and how far from them. */
+type Mark = { el: Element; part: number; off: number };
+let mark: Mark | undefined,
+  shape = "",
+  noted = 0;
+// The sections are measured in windows, so any new size of the window changes the length of the page.
+// An address bar that slides away does not.
+const outline = () => innerWidth + ":" + scenes[0].offsetHeight;
+function remember() {
+  const middle = innerHeight / 2;
+  shape = outline();
+  mark = undefined;
+  // The top of the page is the top of the page in any window.
+  if (scrollY < innerHeight * 0.3) return;
+  let best = Infinity;
+  // The experiment and the projects belong to their stretch of the way, not to words that stand still in the window.
+  for (const el of all("main :is(.play, .work, h2, h3, p, li), footer h2")) {
+    const { top, height } = el.getBoundingClientRect(),
+      part = Math.min(1, Math.max(0, (middle - top) / height)),
+      off = (top + height * part - middle) / innerHeight;
+    if (height && Math.abs(off) < best) {
+      best = Math.abs(off);
+      mark = { el, part, off };
+    }
+  }
+}
+function resume() {
+  if (!mark) return;
+  const { top, height } = mark.el.getBoundingClientRect();
+  if (height) scrollBy({ top: top + height * mark.part - innerHeight * (0.5 + mark.off), behavior: "instant" });
+}
+addEventListener(
+  "scroll",
+  () => {
+    clearTimeout(noted);
+    noted = window.setTimeout(() => shape === outline() && remember(), 120);
+  },
+  { passive: true },
+);
+addEventListener("resize", () => {
+  if (shape === outline()) return;
+  resume();
+  shape = outline();
+});
+/**
+ * The page is shorter without the world. Whatever is being read stays where it is while the shape changes,
+ * and whoever has just followed a link arrives where it leads.
+ */
+function hold(change: () => void) {
+  const goal = location.hash ? document.getElementById(location.hash.slice(1)) : null,
+    arrived = goal && Math.abs(goal.getBoundingClientRect().top - parseFloat(getComputedStyle(goal).scrollMarginTop)) < 2;
+  remember();
+  change();
+  if (arrived) goal.scrollIntoView({ behavior: "instant" });
+  else resume();
+  remember();
+}
+/** Without the world the page is a page like any other. */
+function flatten(why: unknown, again = false) {
+  if (root.classList.contains("flat")) return;
+  console.warn(why);
+  world = null;
+  hear(false, wish());
+  hold(() => {
+    root.classList.remove("live", "white");
+    root.classList.add("flat");
+  });
+  // Phones take the graphics from tabs in the background, computers after sleep. The next visit to the tab brings
+  // the world back, unless the page is so young that this has probably just been tried.
+  if (!again || performance.now() < 45000) return;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    // The browser remembers the position, and it has to fit the page that is about to come.
+    hold(() => root.classList.remove("flat"));
+    location.reload();
+  });
+}
+
+// The document is complete without the world, so the world waits for the first paint.
+async function launch() {
+  try {
+    const { start } = await import("./world");
+    world = await start($<HTMLCanvasElement>("#world canvas"), flatten);
+    hold(() => root.classList.add("live"));
+    experiment();
+  } catch (error) {
+    flatten(error);
+  }
+}
+requestAnimationFrame(() => setTimeout(launch, 0));

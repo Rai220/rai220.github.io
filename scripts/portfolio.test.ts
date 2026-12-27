@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { paper, portfolio } from "../shared/portfolio";
+import { decode, Decoder } from "../client/src/world/codec";
+import { MAP, transfer, UNIT } from "../client/src/world/mosaic-format";
+import { Pace } from "../client/src/world/pace";
+import { CAMP, FLAT, LAKE, PLAZA } from "../client/src/world/places";
+import { crown, FRIEZE, PANEL, SMALTS, within } from "../client/src/world/wall";
+import { unpack } from "../client/src/world/summit/mesh";
+import { downloads, paper, portfolio, scores } from "../shared/portfolio";
 
 test("Russian and English catalogs point to the same resources", () => {
   for (const key of ["projects", "articles", "videos", "posts"] as const) {
@@ -19,6 +25,20 @@ test("Russian and English catalogs point to the same resources", () => {
   }
 });
 
+test("Every early idea has a dated source and came before what proved it", () => {
+  const day = (date: string) => Date.parse(date.split(".").reverse().join("-"));
+  for (const lang of ["ru", "en"] as const)
+    for (const { said, came } of portfolio[lang].forecasts) {
+      for (const side of [said, came]) {
+        if (!side) continue;
+        assert.ok(side.text.trim());
+        assert.equal(new URL(side.url).protocol, "https:");
+        assert.ok(day(side.date) > 0, side.date);
+      }
+      if (came) assert.ok(day(said.date) < day(came.date), said.text);
+    }
+});
+
 test("GitHub Pages ships the same content as the Express API", async () => {
   for (const lang of ["ru", "en"] as const) {
     for (const [name, items] of Object.entries(portfolio[lang])) {
@@ -30,6 +50,10 @@ test("GitHub Pages ships the same content as the Express API", async () => {
 });
 
 const base = "dist/public";
+
+const PAGES = ["/", "/en/", "/demo/", "/demo/en/"];
+const asset = (path: string) => readFile(base + path);
+const kib = (bytes: Buffer) => bytes.length / 1024;
 
 test("The two public pages have their own URL, language, metadata and share card", async () => {
   for (const lang of ["ru", "en"] as const) {
@@ -43,21 +67,21 @@ test("The two public pages have their own URL, language, metadata and share card
     assert.ok(!html.includes('"/demo/'));
     assert.ok(html.includes("G-RY8EJ63KRL"));
     assert.ok(html.includes('type="application/ld+json"'));
-    const cover = "/horizon-" + lang + ".jpg";
+    const cover = "/share-" + lang + ".jpg";
     assert.ok(html.includes("https://krestnikov.org" + cover));
-    assert.ok((await readFile(base + cover)).length > 0);
+    assert.ok(kib(await asset(cover)) < 300, "Messengers skip heavy covers");
+    // Anchors that were shared before the redesign keep working.
     for (const id of [
+      "about",
       "impact",
       "content",
       "services",
       "projects",
       "contact",
       "research",
+      "media",
     ])
       assert.ok(html.includes('id="' + id + '"'), id);
-    for (const link of [paper.url, paper.review, paper.arxiv, paper.talk]) {
-      assert.ok(html.includes('href="' + link + '"'), link);
-    }
     const preview = await readFile(
       base + "/demo" + path + "index.html",
       "utf8",
@@ -74,49 +98,158 @@ test("The two public pages have their own URL, language, metadata and share card
   }
 });
 
-test("All portfolio URLs serve the native scene and working static links", async () => {
-  for (const path of ["/", "/en/", "/demo/", "/demo/en/"]) {
+test("Every page is complete before any script runs", async () => {
+  for (const path of PAGES) {
     const html = await readFile(base + path + "index.html", "utf8");
-    assert.ok(html.includes(paper.title));
-    assert.ok(html.includes('src="/assets/horizon.webp"'));
+    const catalog = portfolio[path.endsWith("/en/") ? "en" : "ru"];
+    // Lines hold short words and names together with spaces and hyphens that do not break.
+    const text = html.replaceAll("&quot;", '"').replaceAll("&amp;", "&").replaceAll("\u00a0", " ").replaceAll("\u2060", "");
     assert.ok(html.includes('href="mailto:'));
-    for (const { url } of portfolio.ru.projects)
-      assert.ok(html.includes('href="' + url + '"'));
-    const sources = Array.from(
-      html.matchAll(/<script[^>]+src="([^"]+)"/g),
-      (m) => m[1],
-    );
-    assert.equal(sources.length, 1);
-    assert.match(sources[0], /^\/assets\/index-[\w-]+\.js$/);
-    const script = await readFile(base + sources[0]);
-    assert.ok(
-      script.length < 10240,
-      "Keep the native JS bundle under 10 KiB before compression",
-    );
-    for (const [, asset] of html.matchAll(
-      /(?:href|src)="(\/[^"]+\.(?:svg|css|webp))"/g,
-    )) {
-      const contents = await readFile(base + asset);
-      assert.ok(contents.length > 0, asset);
-      if (asset.endsWith(".css")) {
-        const fonts = Array.from(
-          contents.toString().matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g),
-          (match) => match[1],
-        );
-        assert.ok(fonts.length > 0);
-        for (const font of fonts) {
-          assert.ok(font.startsWith("/"), font);
-          assert.equal(
-            (await readFile(base + font)).toString("ascii", 0, 4),
-            "wOF2",
-            font,
-          );
-        }
-      }
+    for (const link of [paper.url, paper.review, paper.arxiv, paper.talk])
+      assert.ok(html.includes('href="' + link + '"'), link);
+    for (const item of [
+      ...catalog.projects,
+      ...catalog.articles,
+      ...catalog.videos,
+      ...catalog.posts,
+    ]) {
+      assert.ok(html.includes('href="' + item.url + '"'), item.url);
+      assert.ok(text.includes(item.title), item.title);
     }
+    assert.equal(html.match(/data-work="/g)?.length, catalog.projects.length);
+    // The stacks of stones in the valley are built from these rows.
+    assert.equal(html.match(/data-after="/g)?.length, scores.length);
+    assert.ok(text.includes((Math.round(downloads.total / 1e5) / 10).toLocaleString(path.endsWith("/en/") ? "en" : "ru")));
     const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
     assert.equal(ids.length, new Set(ids).size);
     for (const [, id] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g))
       assert.ok(ids.includes(id), id);
   }
+});
+
+test("Local assets exist and the page stays light", async () => {
+  const html = await readFile(base + "/index.html", "utf8");
+  for (const [, file] of html.matchAll(
+    /(?:href|src)="(\/[^"]+\.(?:svg|css|woff2|webp))"/g,
+  ))
+    assert.ok((await asset(file)).length > 0, file);
+  const [, css] = html.match(/href="(\/assets\/[^"]+\.css)"/)!;
+  const fonts = Array.from(
+    (await asset(css)).toString().matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g),
+    (match) => match[1],
+  );
+  assert.ok(fonts.length > 0);
+  for (const font of fonts)
+    assert.equal((await asset(font)).toString("ascii", 0, 4), "wOF2", font);
+
+  const scripts = Array.from(
+    html.matchAll(/<script[^>]+src="([^"]+)"/g),
+    (m) => m[1],
+  );
+  assert.equal(scripts.length, 1);
+  assert.ok(kib(await asset(scripts[0])) < 16, "The first script stays tiny");
+  // The world loads after the first paint. All of it together must stay below 1.2 MB.
+  const files = await readdir(base + "/assets");
+  let total = 0;
+  for (const file of files) total += kib(await asset("/assets/" + file));
+  assert.ok(total < 1200, `Assets weigh ${Math.round(total)} KiB`);
+});
+
+test("The experiment shows the figures of the paper", async () => {
+  // Table 1 of arXiv 2603.11749v4: share of probability on the correct completion.
+  const source = await readFile("client/src/main.ts", "utf8");
+  assert.match(source, /random: \[18\.6, 31\.6, 44\.1, 59(?:\.0)?\]/);
+  assert.match(source, /coherent: \[43\.5, 45\.8, 46\.4, 48\.8\]/);
+});
+
+test("The shipped terrain decodes to the world the scenes were built for", async () => {
+  const land = decode(await readFile("client/src/world/terrain.bin"), 512, 1024);
+  const at = (x: number, z: number) =>
+    land[Math.floor((256 - z) / 2) * 512 + Math.floor((x + 512) / 2)];
+  assert.ok(Math.abs(at(FLAT[0], FLAT[2]) - FLAT[1]) < 0.05, "The flat is level");
+  assert.ok(Math.abs(at(PLAZA[0], PLAZA[2]) - PLAZA[1]) < 0.1, "The plaza is level");
+  assert.ok(at(LAKE[0], LAKE[2]) < LAKE[1] - 3, "The lake has a bed");
+  assert.ok(at(CAMP[0], CAMP[2]) > LAKE[1] + 1, "The camp is dry");
+});
+
+test("The mosaic unpacks into tiles that lie on the wall", async () => {
+  const { corners, smalt } = transfer(new Decoder(await readFile("client/src/world/mosaic.bin")));
+  assert.ok(smalt.length > 9000 && smalt.length < 14000, smalt.length + " tiles");
+  smalt.forEach((colour, i) => {
+    const c = corners.subarray(i * 8, i * 8 + 8),
+      u = (c[0] + c[2] + c[4] + c[6]) / 4 / UNIT + MAP.left,
+      v = (c[1] + c[3] + c[5] + c[7]) / 4 / UNIT + MAP.foot;
+    assert.ok(SMALTS[colour]);
+    assert.ok(within(PANEL, u, v) || within(FRIEZE, u, v) || crown(u, v, 0.02), `Tile ${i} at ${u}, ${v}`);
+  });
+});
+
+test("Every video has a small still for the wall", async () => {
+  for (const { url } of portfolio.ru.videos) {
+    const still = await readFile("client/src/world/stills" + new URL(url).pathname + ".webp");
+    assert.ok(still.length < 8000, url);
+  }
+});
+
+test("Boots and staff of the wanderer rest on the shipped crag", async () => {
+  const folder = "client/src/world/summit/",
+    { origin, step, boots, staff } = JSON.parse(await readFile(folder + "crag.json", "utf8")),
+    { grid, index } = unpack(await readFile(folder + "crag.bin"), 3);
+  const corner = (i: number) => [0, 1, 2].map((k) => origin[k] + grid[i * 3 + k] * step);
+  // Highest point of the rock above a place on the plan.
+  const ground = (x: number, z: number) => {
+    let top = -Infinity;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [corner(index[i]), corner(index[i + 1]), corner(index[i + 2])],
+        d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]),
+        u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d,
+        v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) top = Math.max(top, u * a[1] + v * b[1] + (1 - u - v) * c[1]);
+    }
+    return top;
+  };
+  for (const [x, y, z] of [...boots, staff]) {
+    const gap = y - ground(x, z);
+    assert.ok(Math.abs(gap) < 0.015, `${(gap * 100).toFixed(1)} cm between him and the rock`);
+  }
+});
+
+/** A display that shows a finished picture at its next beat, and a machine that needs `cost` milliseconds for one. */
+function watch(hz: number, cost: (sharp: number, second: number) => number, seconds: number) {
+  const pace = new Pace(2, 1.25, 0.55),
+    tick = 1000 / hz,
+    changes: { at: number; sharp: number }[] = [];
+  let ready = 0,
+    shown = 0,
+    late = 0,
+    pictures = 0;
+  pace.idle(Array(20).fill(tick / 1000));
+  while (shown < seconds * 1000) {
+    ready = Math.max(ready, shown - tick) + cost(pace.sharp, shown / 1000);
+    const at = Math.max(shown + tick, Math.ceil(ready / tick - 0.01) * tick);
+    if (shown > 3000) {
+      pictures++;
+      if (at - shown > 17.5) late++;
+    }
+    if (pace.frame((at - shown) / 1000)) changes.push({ at: at / 1000, sharp: pace.sharp });
+    shown = at;
+  }
+  return { changes, sharp: pace.sharp, late: late / pictures };
+}
+
+test("The sharpness finds its level within seconds and stays there", () => {
+  for (const hz of [60, 120]) {
+    const weak = watch(hz, (s) => 4 + 14 * s * s, 15);
+    assert.ok(weak.late < 0.09, `${hz} Hz: ${Math.round(weak.late * 100)} % of the pictures come late`);
+    assert.ok(weak.sharp > 0.85, `${hz} Hz: ${weak.sharp}`);
+    const settled = weak.changes.filter(({ at }) => at > 3);
+    assert.ok(settled.every(({ sharp }) => Math.abs(sharp / weak.sharp - 1) < 0.05), `${hz} Hz: it breathes`);
+    assert.equal(watch(hz, (s) => 3 + 2 * s * s, 40).sharp, 2, "A strong machine gets everything");
+  }
+  // Something else sets the rhythm: fewer pixels would only blur the picture.
+  assert.ok(watch(60, () => 30, 20).sharp >= 1.25);
+  // One hiccup every other second is nobody's fault.
+  let last = 0;
+  const hiccups = watch(60, (_, t) => (t - last > 2 ? ((last = t), 80) : 6), 30);
+  assert.ok(hiccups.changes.every(({ sharp }) => sharp > 1.25));
 });

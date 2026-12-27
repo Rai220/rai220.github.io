@@ -30,7 +30,7 @@ if (
       } else if (link && link.origin !== location.origin) {
         gtag("event", "external_link_click", {
           label: link.hostname || link.protocol,
-          project: link.querySelector("h3")?.textContent,
+          project: link.closest("article")?.querySelector("h3")?.textContent,
         });
       }
     },

@@ -1,7 +1,15 @@
 # Portfolio design
 
-The hero pairs a two-line name with an interactive light ring. Keep the copy, projects and contact links readable on the first screen. The NeurIPS feature follows the hero. Wider screens use two columns for section titles and content.
+The page is one journey through one day. Keep the order of places and light: summit at dawn, valley in the morning, salt flat at noon, dunes at golden hour, mosaic at dusk, camp and lake at night. The sun rises ahead, passes on the right and sets behind.
 
-Use the warm highlights and dark background defined in `client/src/style.css`. Inter and italic Cormorant Garamond are served locally with Latin and Cyrillic subsets. Use monospace for short captions, dates and metadata.
+One wanderer, one accent. The orange scarf, the primary button and the correct answer on the salt flat share the same colour. Do not spend it elsewhere.
 
-Keep the disk visible while JavaScript loads. Pause the animation offscreen and in hidden tabs. Respect reduced motion, touch scrolling and keyboard controls. Check both languages, compact laptop heights and mobile widths down to 320 CSS pixels.
+Text stays on the left on wide screens and at the bottom on phones. The picture leaves room for it, so there are no boxes behind words. Use dark ink over snow and salt, light ink everywhere else.
+
+Headings are Roboto Flex at its widest and arrive compressed, a nod to the paper. Text is Geologica, never below 15 px, 13 px for the notes in low windows.
+
+Things in the world obey physics. Feet hold the ground, cloth hangs from something, every light has a source.
+
+The tone is serious. Achievements come with a number, a date and a source, and where they can be counted the world shows them as things: stones, balls, cubes. No in-jokes.
+
+Check both languages, compact laptop heights, widths down to 320 px, keyboard use, reduced motion and a browser without WebGL2.

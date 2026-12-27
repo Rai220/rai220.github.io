@@ -1,6 +1,6 @@
 # Konstantin Krestnikov · [krestnikov.org](https://krestnikov.org/)
 
-Bilingual portfolio with [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) pages. The static HTML contains the full profile, projects and research. A small native JavaScript bundle adds interactive scenes, navigation and filters. Vite handles assets and local development. Express serves the site and its API.
+A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built as one descent. Training a network means walking down a loss landscape, so the page does too: a robot wanderer sets off from a summit at dawn and walks down a valley past what its owner has achieved. He crosses the salt flat where the NeurIPS paper is laid out as pits and a hundred balls, visits an open-air gallery of the projects in the dunes, and reaches a still lake at night. Whatever can be counted is counted: stacks of stones are benchmark scores, each ball is one per cent of probability, and every small cube of the SDK's sculpture is a thousand downloads.
 
 [Desktop preview](docs/desktop.jpg) · [Mobile preview](docs/mobile.jpg)
 
@@ -24,32 +24,79 @@ npm test
 npm start
 ```
 
-The tests read the generated HTML and JSON, so build first. GitHub Actions runs the checks and deploys `dist/public` to GitHub Pages on pushes to `master`. The Express bundle in `dist/index.js` is for local production previews or standalone hosting.
+The tests read the generated files, so build first. GitHub Actions runs the same checks and deploys `dist/public` to GitHub Pages on pushes to `master`. The Express bundle in `dist/index.js` is for local previews or standalone hosting.
 
-## Update the site
+## Update the content
 
-- Edit `shared/portfolio.ts` for project, publication, media and API data. Translation pairs are ordered Russian, then English. Keep IDs stable and newest posts first.
-- Edit `client/page.ts` for localized copy, links and metadata. The HTML shell is in `client/index.html`, with styles in `client/src/style.css`. The dev server and production build use the same page function.
-- The 1200 × 630 sharing cards are `client/public/horizon-ru.jpg` and `client/public/horizon-en.jpg`. Analytics loads on the production domain after page load.
-- `scripts/prerender.ts` creates the public pages and keeps the previously shared `/demo/` and `/demo/en/` links functional. Both demo routes are marked noindex, link to the canonical URLs and omit analytics.
-- The API exposes `projects`, `articles`, `posts`, `videos`, `skills` and `stats`. Express serves e.g. `/api/projects?lang=en`. Both deployments support `/api/projects.json` and `/api/projects.en.json`.
-- The former simulated GitHub activity feed and unmaintained star and view counts were removed. Use the linked repositories and media pages for live figures.
+- `shared/portfolio.ts` holds projects, publications, videos, posts and the API data. Translation pairs are ordered Russian, then English. Keep IDs stable and newest posts first.
+- `client/page.ts` holds the remaining copy, links and metadata in both languages. The dev server and the production build use the same page function.
+- The gallery in the dunes takes its plinths and name plates from the projects on the page. A new project needs a sculpture in `client/src/world/works.ts`. Without one it gets the cube.
+- `npx tsx scripts/downloads.ts` counts the downloads of the SDK in the public PyPI logs and writes them into `shared/portfolio.ts`. The page rounds them by itself. The cube has 2197 small cubes, one per thousand; change `CELLS` in `works.ts` when that is no longer true.
+- `scores` in `shared/portfolio.ts` are the benchmarks from the technical report of GigaChat 4. The stacks of stones in the valley are built from the same rows.
+- `forecasts` are things that were built or predicted before others came out with them. Both sides need a public source with a date, and a test checks the order. `sign` names the picture the mosaic shows, see `client/src/world/pictures.ts`.
+- View counts of the talks (`views`) are rounded down on the page. Update them by hand now and then.
+- A new video needs a still for the mosaic wall: 160 × 90 WebP, named by its YouTube id, in `client/src/world/stills`. Without one the wall shows a play button. Texts get the sign of whoever published them, see `client/src/world/pictures.ts`.
+- The sharing cards are `client/public/share-ru.jpg` and `client/public/share-en.jpg`, 1200 × 630.
+- `scripts/prerender.ts` creates the public pages and keeps the earlier `/demo/` links working. Both demo routes are marked noindex and omit analytics.
+- The API exposes `projects`, `articles`, `posts`, `videos`, `forecasts`, `skills` and `stats`, for example `/api/projects?lang=en`. Both deployments also serve `/api/projects.json` and `/api/projects.en.json`.
+
+## How the world works
+
+All text is static HTML and readable without scripts. `client/src/main.ts` runs the page itself, then loads the world after the first paint. The world is written directly in WebGL2, without libraries.
+
+| File in `client/src/world` | Purpose |
+| --- | --- |
+| `route.ts`, `scenes/` | The places on the way down. Each scene brings its camera positions, light and things |
+| `rail.ts` | Ties camera positions to parts of the page and flies between them |
+| `moods.ts` | Light by time of day. Every sky is painted by hand on a small grid of colours |
+| `terrain.ts`, `terrain.bin` | One kilometre by two with level of detail and live shadows. Rock, salt, sand and camp are separate shaders, so no place pays for another |
+| `cast.ts`, `shape.ts`, `rig.ts` | Characters modelled in code, moved by inverse kinematics |
+| `gallery.ts`, `works.ts`, `guide.ts`, `prints.ts` | The gallery: plinths, a sculpture for every project, the wanderer as a visitor, and the prints of his boots |
+| `sails.ts`, `rags.ts` | The word in the sand. Every flag hangs at its own distance along one ray of the evening sun, so only the shadows add up to letters |
+| `meadow.ts`, `cubic.ts` | The footpath in the valley with its stones, plants and stacks, and the talking speaker of 2013 |
+| `salt/` | The experiment: pits pressed into the salt, balls that roll in and collide |
+| `mosaic.ts`, `stele.ts`, `wall.ts` | The monument: nine thousand tiles that fly in, turn over into pictures and ripple when hit |
+| `body.ts`, `robot.ts`, `ribbon.ts` | The wanderer: what he is made of, how he moves, and the cloth of his scarf |
+| `summit/` | The first screen: composition, crag, cloud sea, light between the letters, birds and a rope team on a letter |
+| `clouds.ts`, `sheet.ts` | Clouds and distant peaks as baked cut-outs, and the grey sheets their data travels in |
+| `sound.ts`, `timbre.ts` | Music, chimes, boots and wind, computed in the browser. There are no recordings, and nothing plays before the visitor asks |
+| `engine.ts`, `glsl.ts` | Drawing order and the shader code shared by all surfaces |
+| `idle.ts` | Queue for work in spare moments. The first screen starts before the terrain is unpacked, everything below it is built while the reader looks around |
+
+Resolution follows the measured frame time. Drawing stops in hidden tabs. With reduced motion the scenes hold still, and without WebGL2 each part of the page keeps a painted sky.
+
+Add `?t=6` to freeze the clock and draw one repeatable picture per scroll position. `?stats` logs draw calls, triangles and frame time.
+
+### Regenerate the first screen
+
+The clouds, the mountains around the name and the crag are baked offline in C++. The crag is broken out of solid rock, lit by path tracing and photographed from the point where the camera rests (`EYE` in `summit/picture.ts` and `scripts/bake-crag.cpp`). Sunlight is stored apart from skylight, so the wanderer throws a live shadow on it.
+
+```sh
+g++ -O3 -march=native -ffast-math -fopenmp scripts/bake-clouds.cpp -lz -o /tmp/bake-clouds
+mkdir -p /tmp/clouds && /tmp/bake-clouds /tmp/clouds
+cwebp -q 55 -m 6 /tmp/clouds/clouds.png -o client/src/world/clouds.webp && cp /tmp/clouds/clouds.json client/src/world/
+
+g++ -O3 -march=native -ffast-math -fopenmp scripts/bake-crag.cpp -lz -o /tmp/bake-crag
+mkdir -p /tmp/crag && /tmp/bake-crag /tmp/crag
+cwebp -q 58 -m 6 /tmp/crag/crag.png -o client/src/world/summit/crag.webp && cp /tmp/crag/crag.bin /tmp/crag/crag.json client/src/world/summit/
+```
+
+The clouds take seconds, the crag a few minutes. The name in the page's HTML uses the same outlines as the stone letters and stands in the same place. If you move the letters in `summit/picture.ts`, change the numbers in `.hero h1` in `style.css` too.
+
+### Regenerate the terrain
+
+`npx tsx scripts/bake-world.ts` carves the mountains with simulated rain, lays out the dunes and levels the ground where something stands, then writes `terrain.bin` in about half a minute. Places are listed in `client/src/world/places.ts`. `scripts/bake-word.py` cuts the letters that the flags in the dunes throw as shadows out of Roboto Flex (Python with fonttools) and writes `word.json`.
+
+### Lay the mosaic again
+
+`npx tsx scripts/bake-mosaic.ts` cuts the drawing in `scripts/mosaic/cartoon.ts` into tiles along its contours and writes `mosaic.bin` with their corners and colours, the relief of the concrete and the light on it.
+
+## Fonts
+
+Headings use Roboto Flex with its width axis, text uses Geologica. Both are served locally as Latin and Cyrillic subsets under the SIL Open Font License, see `client/public/assets/OFL.txt`.
 
 ## Editorial references
 
-- [NeurIPS 2026 poster](https://neurips.cc/virtual/2026/poster/151250), [revised paper](https://arxiv.org/abs/2603.11749) and [author’s announcement](https://t.me/robofuture/173)
+- [NeurIPS 2026 poster](https://neurips.cc/virtual/2026/poster/151250), [revised paper](https://arxiv.org/abs/2603.11749) and [author’s announcement](https://t.me/robofuture/173). The experiment on the salt flat uses Table 1 of version 4.
 - [GigaChat 4 responsibilities](https://t.me/robofuture/187) and [team report](https://github.com/salute-developers/gigachat4)
-- [Agent workflow](https://t.me/robofuture/184) and [3D design experiments](https://t.me/robofuture/189)
-
-## Interactive scenes
-
-Drag the canvas or use arrow keys to rotate. Home resets the angle. The expand button opens a particle studio with a color selector, speed slider and frame rate display. Escape returns to the profile. The renderer uses typed arrays, an eighth-resolution glow layer and a single animation loop that stops when the canvas is offscreen. Reduced motion starts the scene paused.
-
-The opening scene layers live particles over a ray-traced accretion disk. The particle renderer shares the disk's inclination, angle and scale. The browser uses a table of angular corrections to project the orbits. The background stars are redrawn only on resize. The italic Cormorant Garamond subsets in `client/public/assets/` ship with their SIL Open Font License.
-
-The regular build copies the precomputed WebP. To regenerate it locally with a C++17 compiler, OpenMP and libwebp development headers, run the following from the repository root.
-
-```sh
-g++ -std=c++17 -Ofast -fopenmp scripts/render-horizon.cpp -lwebp -o /tmp/render-horizon
-/tmp/render-horizon > /tmp/horizon.webp && cp /tmp/horizon.webp client/public/assets/horizon.webp
-```
+- Cubic: [the first talking cube, 9 February 2013](https://youtu.be/PFFYTygZ2Vs), [how it was made](https://habr.com/ru/companies/cubicrobotics/articles/215555/) and [the interview](https://habr.com/ru/articles/1028688/) in which the owner calls it the first smart speaker in the world. [Amazon Echo](https://techcrunch.com/2014/11/06/amazon-echo/) was announced on 6 November 2014.

@@ -1,39 +1,50 @@
-import { paper, portfolio, type Language } from "../shared/portfolio";
+import { downloads, paper, portfolio, scores, type Language } from "../shared/portfolio";
 
-const icon = (path: string) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+const icon = (path: string, more = "") =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${more}</svg>`;
 const arrow = icon("M5 19 19 5M6 5h13v13");
-const chevron = icon("m9 5 7 7-7 7");
-const github = icon(
-  "M8 20c-3.5 1-3.5-2-5-2.5M8 22v-3.2c0-1 .3-1.8 1-2.3-4-.5-7-2.4-7-7 0-1.8.6-3 1.7-4.1C3.4 4.3 3.5 3 4 2c1.5 0 3 .7 4.2 1.5a14 14 0 0 1 7.6 0C17 2.7 18.5 2 20 2c.5 1 .6 2.3.3 3.4A5.5 5.5 0 0 1 22 9.5c0 4.6-3 6.5-7 7 .7.5 1 1.3 1 2.3V22",
-);
-const plane = icon("M2 10 22 2l-7 20-4-8-9-4Zm9 4L22 2");
-const youtube = icon(
-  "M22 12c0-7 0-7-10-7S2 5 2 12s0 7 10 7 10 0 10-7ZM10 9l5 3-5 3Z",
-);
-const globe = icon(
-  "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-8 10 0 20 8-10 0-20",
+const speaker = icon(
+  "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z",
+  '<path class="wave" d="M15.5 9q2.2 3 0 6"/><path class="wave" d="M18 6.5q4.2 5.5 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/>',
 );
 const escape = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const link = (url: string, title: string) =>
   `<a href="${escape(url)}">${escape(title)}${arrow}</a>`;
 
-// Small geometric signatures rendered once at build time.
-function signature(index: number) {
-  const shape = index % 4;
-  const paths = [
-    '<ellipse rx="40" ry="14"/>',
-    '<rect x="-33" y="-20" width="66" height="40" rx="2"/>',
-    '<path d="M0-46 39 24H-39Z"/>',
-    '<path d="M-42 0Q-16-51 0 0T42 0T0 0T-42 0Z"/>',
-  ];
-  return `<svg class="signature" viewBox="-54 -54 108 108" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".62"><g id="s${index}">${paths[shape]}</g>${Array.from({ length: 17 }, (_, i) => `<use href="#s${index}" transform="rotate(${(i + 1) * [10, 6, 7, 11][shape]})${index > 3 ? `scale(${(1 - i * 0.035).toFixed(2)})` : ""}"/>`).join("")}</svg>`;
-}
-
-function waves() {
-  return `<svg class="waves" viewBox="0 0 440 190" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="url(#wave)" stroke-width="1.1"><defs><linearGradient id="wave" x2=".92" y2=".63"><stop stop-color="#813920"/><stop offset=".36" stop-color="#ffb467"/><stop offset=".6" stop-color="#ffa65c"/><stop offset=".84" stop-color="#ee6720"/><stop offset="1" stop-color="#fdb871"/></linearGradient></defs><g>${Array.from({ length: 44 }, (_, i) => `<path d="M-15 ${168 - i * 2} C150 ${242 - i * 5} 145 ${-149 + i * 7} 263 ${58 + i * 3} S410 ${230 - i * 7} 500 48"/>`).join("")}</g></svg>`;
-}
+/** Russian lines never end in a preposition, never begin with a dash, and keep numbers with what they count. */
+const glue = (html: string) =>
+  html.replace(/>([^<]+)</g, (_, text: string) =>
+    `>${text
+      .replace(/ (ли|же|бы)(?![а-яё])/gi, "\u00a0$1")
+      .replace(/(?<![а-яёa-z\d-])(?!(?:ли|же|бы) )([а-яё]{1,2}|для|над|под|при|про|без|или) (?=\S)/gi, "$1\u00a0")
+      .replace(/ —/g, "\u00a0—")
+      .replace(/(\d) (?=[а-яё])/gi, "$1\u00a0")}<`,
+  );
+/** Dates are kept the Russian way: 04.07.2026, 12.2026 or 2025. */
+const MONTHS = {
+  ru: ["января февраля марта апреля мая июня июля августа сентября октября ноября декабря", "январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь"],
+  en: ["Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"],
+};
+const spell = (date: string, lang: Language) => {
+  const [year, month, day] = date.split(".").reverse();
+  // The day stays with its month.
+  return [day && +day + "\u00a0", month && MONTHS[lang][day ? 0 : 1].split(" ")[+month - 1] + " ", year].filter(Boolean).join("");
+};
+/** The same for machines: 2026-07-04. */
+const stamp = (date: string) => date.split(".").reverse().join("-");
+/** Time between two such dates, as one would say it. */
+const later = (from: string, to: string, lang: Language) => {
+  const [a, b] = [from, to].map((d) => {
+      const [y, m, day] = d.split(".").reverse().map(Number);
+      return Date.UTC(y, m - 1, day) / 864e5;
+    }),
+    months = Math.round((b - a) / 30.44),
+    [years, rest] = [Math.floor(months / 12), months % 12],
+    plural = (n: number, forms: string[]) => forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 1 : 2];
+  if (lang === "en") return b - a < 2 ? "the next day" : months < 24 ? `${months} months later` : `${years} years ${rest} months later`;
+  return b - a < 2 ? "на следующий день" : months < 24 ? `через ${months} ${plural(months, ["месяц", "месяца", "месяцев"])}` : `через ${years} ${plural(years, ["год", "года", "лет"])} ${rest} ${plural(rest, ["месяц", "месяца", "месяцев"])}`;
+};
 
 const site = "https://krestnikov.org";
 const names = { ru: "Константин Крестников", en: "Konstantin Krestnikov" };
@@ -51,16 +62,19 @@ export function page(shell: string, path: string, analytics = "") {
   }
   const en = lang === "en";
   const t = (ru: string, eng: string) => (en ? eng : ru);
+  const number = (v: number) => v.toLocaleString(lang);
+  const millions = (n: number) => number(Math.round(n / 1e5) / 10) + t("\u00a0млн", "\u00a0million");
+  const thousands = (n: number) => Math.floor(n / 1000) + t(" тыс.", "K");
   const data = portfolio[lang];
   const name = names[lang];
   const bio = t(
-    "Создаю ИИ-агентов и обучаю языковые модели. Пишу код, выступаю на конференциях и веду канал RoboFuture.",
-    "I build AI agents and train language models. I write code, speak at conferences and share my experiments on RoboFuture.",
+    `Отвечаю за то, как GigaChat справляется с агентными задачами. Запустил SDK, который скачали ${millions(downloads.total)} раз. Выступаю с докладами и веду канал RoboFuture.`,
+    `I am responsible for how GigaChat handles agentic tasks. I started its SDK, now at ${millions(downloads.total)} downloads. I give talks and run the RoboFuture channel.`,
   );
   const about = t("Обо мне", "About");
   const research = t("Исследования", "Research");
   const projects = t("Проекты", "Projects");
-  const media = t("Материалы", "Media");
+  const media = t("Выступления", "Talks");
   const contact = t("Связаться", "Get in touch");
   const email = "k.krestnikov@gmail.com";
   const mediaLabels = {
@@ -69,10 +83,6 @@ export function page(shell: string, path: string, analytics = "") {
     posts: t("Посты", "Posts"),
   };
   const categories = Object.keys(mediaLabels) as (keyof typeof mediaLabels)[];
-  const projectCards = data.projects.map(
-    (item, i) =>
-      `<a class="project" href="${escape(item.url)}">${signature(i)}<small>${escape(item.tech.slice(0, 2).join(" / "))}</small>${arrow}<h3>${escape(item.title)}</h3><p>${escape(item.description)}</p></a>`,
-  );
   const profile = {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -84,7 +94,7 @@ export function page(shell: string, path: string, analytics = "") {
     sameAs: [
       "https://github.com/Rai220",
       "https://habr.com/ru/users/Rai220/",
-      "https://www.youtube.com/@robofuture",
+      "https://www.youtube.com/@Krestnikov",
       "https://t.me/robofuture",
       "https://www.linkedin.com/in/rai220/",
     ],
@@ -94,8 +104,8 @@ export function page(shell: string, path: string, analytics = "") {
   const description =
     name +
     t(
-      " (Rai220). Создаю ИИ-агентов, обучаю языковые модели и веду RoboFuture. Автор статьи на NeurIPS 2026. Проекты, доклады и сотрудничество.",
-      " (Rai220). I build AI agents, train language models and run RoboFuture. NeurIPS 2026 author. Projects, talks and collaboration.",
+      ` (Rai220). Создаю ИИ-агентов и SDK для GigaChat с ${millions(downloads.total)} загрузок. Автор статьи на NeurIPS 2026, сооснователь Cubic. Доклады и проекты.`,
+      ` (Rai220). I build AI agents and the GigaChat SDK with ${millions(downloads.total)} downloads. NeurIPS 2026 author, co-founder of Cubic. Talks and projects.`,
     );
   const metadata = `
 <title>${escape(title)}</title>
@@ -104,168 +114,205 @@ export function page(shell: string, path: string, analytics = "") {
 <link rel="alternate" hreflang="ru" href="${site}/">
 <link rel="alternate" hreflang="en" href="${site}/en/">
 <link rel="alternate" hreflang="x-default" href="${site}/">
-<meta property="og:title" content="${name} · AI Engineer (IC) &amp; Evangelist">
+<meta property="og:title" content="${escape(name + t(" — AI-инженер (IC) и евангелист", " — AI Engineer (IC) & Evangelist"))}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:type" content="profile">
 <meta property="og:url" content="${site}${home}">
 <meta property="og:locale" content="${t("ru_RU", "en_US")}">
-<meta property="og:image" content="${site}/horizon-${lang}.jpg">
+<meta property="og:image" content="${site}/share-${lang}.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${name} · AI Engineer (IC) &amp; Evangelist · NeurIPS 2026">
+<meta property="og:image:alt" content="${t(`Имя «${name}» каменными буквами над облаками, на вершине стоит робот в оранжевом шарфе`, `The name ${name} in stone letters above the clouds, a robot in an orange scarf on the summit`)}">
 <meta name="twitter:card" content="summary_large_image">
 ${preview ? '<meta name="robots" content="noindex,nofollow">' : `<script type="application/ld+json">${JSON.stringify(profile)}</script>`}
 ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
-  const body = `<header class="wrap">
-<a class="logo" href="#top" aria-label="${name}"><img src="/mark.svg" width="56" height="38" alt="KK"></a>
-<div class="actions">
-<a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${globe}${en ? "RU" : "EN"}</a>
-<a class="cta" href="#contact">${contact}${arrow}</a>
-<button id="menu" aria-controls="nav" aria-expanded="false" aria-label="${t("Меню", "Menu")}">${icon("M3 8h18M3 16h18")}</button>
+  const button = (id: string, label: string, content: string, more = "") =>
+    `<button id="${id}" type="button" aria-label="${escape(label)}" ${more}>${content}</button>`;
+  const hints = [
+    ["off", t("Включить звук", "Turn the sound on")],
+    ["on", t("Выключить звук", "Turn the sound off")],
+    ["again", t("Снова включить звук", "Turn the sound back on")],
+  ]
+    .map(([state, hint]) => `data-${state}="${hint}"`)
+    .join(" ");
+  const errors = [
+    [t("Случайные ошибки", "Random errors"), "random"],
+    [t("Одно ложное правило", "One false rule"), "coherent"],
+  ];
+  // Words for the experiment. The scene and the numbers change, the claims stay as careful as the paper.
+  const rivals = {
+    random: t("Двенадцать разных ошибок", "Twelve different errors"),
+    coherent: t("Одно ложное правило", "One false rule"),
+  };
+  const verdicts = {
+    most: t("Больше половины. Когда ошибки разные, большая модель выбирает правду.", "More than half. When errors are scattered, the largest model prefers the truth."),
+    less: t("Меньше половины. Остальное рассыпалось по разным ошибкам.", "Less than half. The rest is scattered over different errors."),
+    even: t("Преимущества нет. Одна связная ложь держится наравне с правдой.", "No advantage. One consistent lie holds its own against the truth."),
+  };
+  const works = data.projects.map(
+    (item, i) => `<article class="work" id="project-${item.id}" data-work="${i}">
+<p class="tags">${escape(item.tech.join(" · "))}</p>
+<h3>${escape(item.title)}</h3>
+<p>${escape(item.description)}${item.id === "1" ? `<span class="pictured"> ${t("Один кубик здесь — тысяча загрузок.", "One small cube here is a thousand downloads.")}</span>` : ""}</p>
+<a class="open" href="${escape(item.url)}"><span>${t("Открыть", "Open")}</span><span class="where">${t("на GitHub", "on GitHub")}</span>${arrow}</a>
+</article>`,
+  );
+  const lists = categories.map(
+    (key) => `<div id="${key}" class="list">${data[key]
+      .map(
+        (item) => `<a class="row" href="${escape(item.url)}"${"thumbnail" in item ? ` data-still="${escape(new URL(item.url).pathname.slice(1))}"` : ""}><span${!en && !/[а-яё]/i.test(item.title) ? ' lang="en"' : ""}>${escape(item.title)}</span><small>${"platform" in item ? item.platform : key === "videos" ? "YouTube" : "Telegram"}, ${spell(item.date, lang)}${"views" in item ? ", " + thousands(item.views as number) + t(" просмотров", " views") : ""}</small></a>`,
+      )
+      .join("")}</div>`,
+  );
+  // The talks people came for, with the number that shows it.
+  const talks = [...data.videos]
+    .filter((video) => video.talk)
+    .sort((a, b) => b.views - a.views)
+    .map(({ url, title, views, date }) => `<li><a class="row talk" href="${escape(url)}" data-still="${escape(new URL(url).pathname.slice(1))}"><b>${thousands(views)}</b><span>${escape(title)}</span><small>${t("просмотров", "views")}, ${spell(date, lang)}</small></a></li>`)
+    .join("");
+  /** Views of this year's talks, rounded down to a number that also fits the sum of the rounded rows. */
+  const heard = Math.floor(data.videos.reduce((sum, { talk, date, views }) => sum + (talk && date.endsWith("2026") ? views : 0), 0) / 5000) * 5000;
+  // What was said early, and what came of it. The mosaic shows a picture for each of them.
+  const forecasts = data.forecasts.map(
+    ({ sign, said, came }) => `<li class="row pair" data-sign="${sign}">
+<p><span class="day"><time datetime="${stamp(said.date)}">${spell(said.date, lang)}</time></span><a href="${escape(said.url)}">${escape(said.text)}</a></p>
+<p>${came ? `<span class="day"><time datetime="${stamp(came.date)}">${spell(came.date, lang)}</time> <i>${later(said.date, came.date, lang)}</i></span><a href="${escape(came.url)}">${escape(came.text)}</a>` : `<span>${t("Пока ждём.", "Still open.")}</span>`}</p>
+</li>`,
+  );
+  const formats = en
+    ? [
+        ["Strategy session", "1.5 hours", "We review the problem and choose an architecture and stack. You receive written recommendations."],
+        ["Architecture audit", "1–2 weeks", "I review your agent system and deliver a report with priorities and a roadmap."],
+        ["AI agent prototype", "2–4 weeks", "We write code together, run benchmarks and define launch criteria."],
+        ["External AI architect", "2–6 months", "We review the architecture once or twice a week. Between sessions I advise the team."],
+      ]
+    : [
+        ["Стратегическая сессия", "1,5 часа", "Разберём задачу и подберём архитектуру. После встречи пришлю письменные рекомендации."],
+        ["Аудит архитектуры", "1–2 недели", "Изучу агентную систему и подготовлю отчёт с приоритетами и планом изменений."],
+        ["Прототип ИИ-агента", "2–4 недели", "Вместе с командой напишем код, проведём тесты и определим критерии готовности к запуску."],
+        ["Внешний AI-архитектор", "2–6 месяцев", "Разбираем архитектуру один или два раза в неделю. Между встречами консультирую команду."],
+      ];
+  const [first, last] = name.split(" ");
+  const body = `<a class="skip" href="#about">${t("К содержанию", "Skip to content")}</a>
+<div id="world" aria-hidden="true"><canvas></canvas></div>
+<header>
+<a class="logo" href="#top" aria-label="${name}"><img src="/mark.svg" width="54" height="36" alt="KK"></a>
+<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a><a href="#contact">${contact}</a></nav>
+<div class="tools">
+${button("sound", t("Звук", "Sound"), `${speaker}<span>${t("Звук", "Sound")}</span>`, `aria-pressed="false" ${hints}`)}
+<a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${en ? "RU" : "EN"}</a>
+${button("menu", t("Меню", "Menu"), icon("M3 8h18M3 16h18"), 'aria-controls="nav" aria-expanded="false"')}
 </div>
-<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a></nav>
 </header>
-<main class="wrap">
-<div class="hero">
-<div class="sky" aria-hidden="true"><canvas></canvas></div>
+<main>
+<div class="hero scene" data-scene="summit">
+<h1><span>${first}</span> <span>${last}</span></h1>
 <div class="intro">
-<div class="role"><i aria-hidden="true"></i> AI Engineer (IC) <span>/</span> Evangelist</div>
-<h1>${name.split(" ")[0]}<br><em>${name.split(" ")[1]}</em></h1>
+<p class="role">${t("AI-инженер (IC) и евангелист", "AI engineer (IC) and evangelist")}</p>
 <p>${bio}</p>
-<div class="social">
-<a class="primary" href="#projects">${t("Мои проекты", "My projects")}${icon("M12 4v16m-6-6 6 6 6-6")}</a>
-<a href="https://github.com/Rai220" aria-label="GitHub" title="GitHub">${github}</a>
-<a href="https://t.me/robofuture" aria-label="RoboFuture" title="RoboFuture">${plane}</a>
-<a href="https://www.youtube.com/@robofuture" aria-label="YouTube" title="YouTube">${youtube}</a>
+<div class="actions">
+<a class="primary" href="#about">${icon("M2.5 5c4.6 0 4.2 7.6 8.4 8.2 3.4.4 3.2 4.6 7 5M22 18.4a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 1 1 3.8 0")}${t("Начать спуск", "Start the descent")}</a>
+<a class="quiet" href="#projects">${t("Мои проекты", "My projects")}</a>
 </div>
 </div>
-<div class="deck">
-<a href="#research" class="discover">${icon("M12 3v17m-6-6 6 6 6-6")} NeurIPS 2026</a>
 </div>
-<figure class="gravity">
-<div class="stage">
-<div class="plate"><img class="horizon" alt="" src="/assets/horizon.webp" width="2160" height="1080" fetchpriority="high"></div>
-<canvas tabindex="0" aria-label="${t("Космическая сцена. Вращайте перетаскиванием или стрелками клавиатуры. Home сбрасывает поворот.", "Cosmic scene. Drag or use arrow keys to rotate. Home resets rotation.")}"></canvas>
-<canvas class="halo" aria-hidden="true"></canvas>
+<section id="about" class="scene" data-scene="valley">
+<div class="copy">
+<h2>${about}</h2>
+<p class="lead">${t('Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task.')}</p>
+<p>${t("В ИТ с 2006 года. Всё это время делаю программы, которые разговаривают с человеком: чат-ботов, голосовую колонку, теперь агентов.", "I have worked in software since 2006. All that time I have been building programs that talk to people: chatbots, a smart speaker and now agents.")}</p>
 </div>
-<figcaption>
-<button id="prev" aria-label="${t("Предыдущая сцена", "Previous scene")}">${chevron}</button>
-<output id="mode">01   ${t("Горизонт событий", "Event horizon")}</output>
-<button id="next" aria-label="${t("Следующая сцена", "Next scene")}">${chevron}</button>
-<button id="pause" aria-label="${t("Пауза", "Pause")}">${icon("M8 5v14M16 5v14")}${icon("M6 4l13 8-13 8Z")}</button>
-<button id="zoom" aria-label="${t("Развернуть на весь экран", "Expand to fill window")}" aria-haspopup="dialog">${icon("M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6")}</button>
-</figcaption>
-</figure>
-</div>
-<details id="research">
-<summary>
-<span class="meta"><strong>NeurIPS 2026</strong><small>${t("Основной трек", "Main track")}</small></span>
-<h2 lang="en">${paper.title}</h2>${waves()}<span class="expand">${icon("M5 9l7 7 7-7")}</span>
-</summary>
-<div class="abstract">
+<article class="mark" id="gigachat4">
+<p class="when">2026</p>
+<h3>${t("Агентность GigaChat 4", "GigaChat 4 as an agent")}</h3>
+<p>${t("Летом меня назначили ответственным за то, как GigaChat справляется с длинными задачами и работает в харнесах, где агент сам управляет файлами и терминалом. К тому времени мы с командой уже собрали harness-bench-fast, быстрый открытый бенчмарк. По нему команды обучения смотрели, где новый чекпоинт вырос, а где сломался.", "In the summer I became responsible for how GigaChat performs on long tasks and in harnesses, where an agent handles files and a terminal by itself. By then my team and I had built harness-bench-fast, a quick open benchmark. Training teams used it to see where a checkpoint had got better and where it had broken.")}</p>
+<table>
+<thead><tr><th>${t("Результат, %", "Score, %")}</th><th>3.5 Ultra</th><th>GigaChat 4</th></tr></thead>
+<tbody>${scores.map(([title, before, after]) => `<tr data-before="${before}" data-after="${after}" style="--before:${before}%;--after:${after}%"><th>${title}</th><td>${number(before)}</td><td>${number(after)}</td></tr>`).join("")}</tbody>
+</table>
+<p class="note">${t("Данные технического отчёта. Над агентностью работали и другие команды.", "Data from the technical report. Other teams worked on agentic skills too.")}<span class="pictured"> ${t("Столбики из камней у тропы показывают эти же результаты, рост робота принят за 100%.", "The stacks of stones by the path show the same scores, the height of the robot is 100%.")}</span></p>
+<div class="links">${link("https://t.me/robofuture/187", t("Моя работа над GigaChat 4", "My work on GigaChat 4"))}${link("https://github.com/salute-developers/gigachat4", t("Технический отчёт", "Technical report"))}</div>
+</article>
+<article class="mark" id="sdk">
+<p class="when">2023–2026</p>
+<h3><b>${millions(downloads.total)}</b> ${t("загрузок Python SDK для GigaChat", "downloads of the GigaChat Python SDK")}</h3>
+<p>${t(`Через этот открытый пакет GigaChat подключают к приложениям и агентам. Я запустил его в 2023 году и руководил разработкой в роли CTO GigaChain. ${millions(downloads.year)} загрузок пришлось на последний год, в ноябре пакет вошёл в 1,2% самых скачиваемых на PyPI.`, `This open package connects GigaChat to apps and agents. I started it in 2023 and led its development as CTO of GigaChain. ${millions(downloads.year)} of the downloads came in the last year, and in November it was among the top 1.2% of packages on PyPI.`)}</p>
+<p class="note">${t("Посчитано по открытым логам PyPI на", "Counted in the public PyPI logs on")} ${spell(downloads.day, lang)}${t(" года", "")}.</p>
+<div class="links">${link("https://github.com/ai-forever/gigachat", "gigachat")}${link("https://pepy.tech/projects/gigachat", t("Статистика загрузок", "Download statistics"))}</div>
+</article>
+<article class="mark" id="cubic">
+<p class="when">2012–2016</p>
+<h3>${t("Cubic, первая в мире умная колонка, с которой можно разговаривать", "Cubic, the world’s first smart speaker you could have a conversation with")}</h3>
+<p>${t("Я был сооснователем и директором по исследованиям. Первый говорящий куб мы показали 9 февраля 2013 года, за 21 месяц до анонса Amazon Echo. Cubic слышал своё имя через всю комнату, держал нить разговора и управлял домом. Компанию частично купили крупные российские игроки, часть команды ушла делать колонки в Яндекс.", "I was a co-founder and head of research. We showed the first talking cube on 9 February 2013, 21 months before Amazon announced Echo. Cubic heard its name across the room, kept track of the conversation and ran the house. Large Russian companies bought parts of the business, and some of the team went on to build speakers at Yandex.")}</p>
+<div class="links">${link("https://youtu.be/PFFYTygZ2Vs", t("Первый куб, 2013", "The first cube, 2013"))}${link("https://youtu.be/SGBSIabp2eg", t("Ролик", "Film"))}${link("https://habr.com/ru/companies/cubicrobotics/articles/215555/", t("Как мы его делали", "How we made it (RU)"))}</div>
+</article>
+<div id="edge" aria-hidden="true"></div>
+</section>
+<section id="research" class="scene" data-scene="flat">
+<div class="copy">
+<p class="venue">NeurIPS 2026<span>${t("Основной трек", "Main track")}</span></p>
+<h2 lang="en">${paper.title}</h2>
 <h3>${t("Что выберет модель, если половина решений неверна?", "What happens when half the solutions are wrong?")}</h3>
 <p>${t("Я обучал трансформеры с нуля на математических задачах с противоречивыми решениями. В эксперименте со случайными ошибками модель на 86 млн параметров отдала верному ответу 59% вероятности среди всех рассматриваемых вариантов. Когда ошибки подчинялись одному правилу, преимущество верного ответа исчезало.", "I trained transformers from scratch on math problems with conflicting solutions. With random errors, an 86M-parameter model assigned 59% of the probability mass to the correct answer among the candidate solutions. When errors followed one consistent rule, the advantage disappeared.")}</p>
 <div class="links">${link(paper.url, t("Постер NeurIPS", "NeurIPS poster"))}${link(paper.arxiv, "arXiv")}${link(paper.review, "OpenReview")}${link(paper.talk, t("Доклад", "Talk (RU)"))}</div>
 </div>
-</details>
-<div id="impact"></div>
-<section id="about">
-<h2>${about}</h2>
-<div class="bio">
-<p>${t('Я инженер-практик. Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей. В <a href="https://github.com/Rai220/korovany/">korovany_bench</a> я даю разным моделям одно задание на разработку игры, а потом играю в то, что получилось.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task. In <a href="https://github.com/Rai220/korovany/">korovany_bench</a>, I give several models the same game brief and play what they build.')}</p>
-<p>${t("Для своей статьи на NeurIPS я обучал трансформеры с нуля. В команде GigaChat 4 отвечал за то, как модель использует инструменты в многошаговых задачах. В роли CTO GigaChain руководил разработкой Python SDK для GigaChat. Его скачали больше миллиона раз.", "For my NeurIPS paper I trained transformers from scratch. I worked on how GigaChat 4 uses tools for long tasks. As CTO of GigaChain, I led development of the GigaChat Python SDK, which has passed one million downloads.")}</p>
-<div class="links">${link("https://t.me/robofuture/187", t("Моя работа над GigaChat 4", "My work on GigaChat 4"))}${link("https://github.com/salute-developers/gigachat4", t("Технический отчёт", "Technical report"))}</div>
+<div class="play">
+<div class="lab" role="group" aria-label="${t("Эксперимент", "Experiment")}">
+<div class="errors" role="group" aria-label="${t("Ошибки в обучающих данных", "Errors in the training data")}">${errors.map(([label, key], i) => `<button type="button" data-errors="${key}" aria-pressed="${!i}">${label}</button>`).join("")}</div>
+<label class="size"><span>${t("Размер модели", "Model size")}</span><input type="range" min="0" max="3" step="1" value="3" aria-valuetext="86M"><span class="ticks" aria-hidden="true"><i>${t("3,5M", "3.5M")}</i><i>12M</i><i>26M</i><i>86M</i></span></label>
+<p class="share"><output id="share" aria-live="off">${t("59,0%", "59.0%")}</output><span>${t("вероятности модель отдаёт верному ответу", "of the probability goes to the correct answer")}</span></p>
+<div class="finding" aria-live="polite" aria-atomic="true">
+<dl class="tally"><div><dt>${t("Верный ответ", "Correct answer")}</dt><dd id="right">59</dd></div><div><dt id="who">${rivals.random}</dt><dd id="wrong">41</dd></div></dl>
+<p class="verdict" id="verdict">${verdicts.most}</p>
 </div>
+<p class="note">${t("На солончаке 100 шаров, каждый равен 1% вероятности. Нажмите на любой, и он подпрыгнет. На одну задачу приходится в среднем 12 разных ошибок, от 4 до 35. Данные: таблица\u00a01 статьи, среднее по четырём запускам.", "There are 100 balls on the salt flat, one per cent of probability each. Press any of them to make it jump. A problem has 12 different errors on average, from 4 to 35. Data: Table 1 of the paper, mean of four runs.")}</p>
+</div>
+</div>
+<script type="application/json" id="findings">${JSON.stringify({ rivals, verdicts })}</script>
 </section>
-<section id="projects"><h2>${projects}</h2>
-<div><div class="grid">${projectCards.slice(0, 4).join("")}</div>
-<details class="more"><summary>${icon("M5 12h14M12 5v14")}<span>${t("Все проекты", "All projects")} (${projectCards.length})</span><span>${t("Свернуть", "Show less")}</span></summary><div class="grid">${projectCards.slice(4).join("")}</div></details></div>
+<div id="impact"></div>
+<section id="projects" class="scene" data-scene="dunes">
+<div class="copy">
+<h2>${projects}</h2>
+<p class="lead">${t("Библиотеки, тесты и шаблоны для ИИ-агентов. Весь код открыт.", "Libraries, benchmarks and templates for AI agents. All the code is open.")}</p>
+</div>
+${works.join("\n")}
 </section>
 <div id="content"></div>
-<section id="media"><h2>${media}</h2>
-<div>
-<p>${t("В RoboFuture показываю, как дать агенту память, проверить качество его кода и научить его работать с инструментами. В докладе «Сжатие приводит к истине?» рассказываю об экспериментах для NeurIPS.", "On RoboFuture I show how to give agents memory, test their code and teach them to use tools. In my talk on compression and truth, I walk through the experiments behind my NeurIPS paper.")}</p>
-<div class="links">${link(paper.talk, t("Смотреть доклад", "Watch the talk (RU)"))}${link("https://t.me/robofuture", "RoboFuture")}</div>
-<div class="filters" role="group" aria-label="${t("Тип материала", "Media type")}">${categories.map((key, i) => `<button aria-pressed="${i === 0}" aria-controls="${key}">${mediaLabels[key]}</button>`).join("")}</div>
-${categories.map((key) => `<div id="${key}">${data[key].map((item) => `<a class="row" href="${escape(item.url)}"><small>${"platform" in item ? item.platform : key === "videos" ? "YouTube" : "Telegram"} · ${item.date}</small><span>${escape(item.title)}</span>${arrow}</a>`).join("")}</div>`).join("")}
+<section id="media" class="scene" data-scene="monument">
+<div class="copy">
+<h2>${media}</h2>
+<p>${t(`Доклады 2026 года посмотрели на YouTube больше ${number(heard / 1000)} тысяч раз. Доклад о скиллах вошёл в тройку лучших на Agentic Dev Conf. За 2025 год сделал больше 15 внешних докладов об агентах, а GigaAgent мы с командой показывали на конференциях от Петербурга до Владивостока.`, `My 2026 talks have more than ${number(heard)} views on YouTube. The one about skills was among the top three at Agentic Dev Conf. In 2025 I gave more than 15 external talks about agents, and my team and I showed GigaAgent at conferences from St\u00a0Petersburg to Vladivostok. Most of the talks, articles and posts are in Russian.`)}</p>
+<ol class="talks">${talks}</ol>
+<div class="links">${link("https://t.me/robofuture", t("Канал RoboFuture", "RoboFuture channel"))}${link("https://www.youtube.com/@Krestnikov", "YouTube")}</div>
+<h3>${t("Раньше рынка", "Ahead of the market")}</h3>
+<p>${t("Что я сделал или предсказал и когда то же самое вышло у других.", "What I built or predicted, and when others came out with the same.")}</p>
+<ol class="pairs">${forecasts.join("\n")}</ol>
+<h3>${t("Статьи, видео и посты", "Articles, videos and posts")}</h3>
+<div class="filters" role="group" aria-label="${t("Тип материала", "Media type")}">${categories.map((key, i) => `<button type="button" aria-pressed="${i === 0}" aria-controls="${key}">${mediaLabels[key]}</button>`).join("")}</div>
+${lists.join("\n")}
 </div>
 </section>
-<section id="services"><h2>${t("Сотрудничество", "Collaboration")}</h2><div>
-<p>${t("Помогу вашей команде собрать прототип агента, найти причины сбоев и проверить, что исправления работают. На конференциях и митапах рассказываю об обучении моделей и показываю агентов в деле.", "I can help your team build an agent, find where it fails and measure whether a fix works. I speak about training models and building agents, with demos from my own projects.")}</p>
-${(en
-  ? [
-      [
-        "Strategy session",
-        "1.5 hours",
-        "We review the problem and choose an architecture and stack. You receive written recommendations.",
-      ],
-      [
-        "Architecture audit",
-        "1–2 weeks",
-        "I review your agent system and deliver a report with priorities and a roadmap.",
-      ],
-      [
-        "AI agent prototype",
-        "2–4 weeks",
-        "We write code together, run benchmarks and define launch criteria.",
-      ],
-      [
-        "External AI architect",
-        "2–6 months",
-        "Weekly architecture reviews and engineering guidance between sessions.",
-      ],
-    ]
-  : [
-      [
-        "Стратегическая сессия",
-        "1,5 часа",
-        "Разберём задачу и подберём архитектуру. После встречи пришлю письменные рекомендации.",
-      ],
-      [
-        "Аудит архитектуры",
-        "1–2 недели",
-        "Изучу агентную систему и подготовлю отчёт с приоритетами и планом изменений.",
-      ],
-      [
-        "Прототип ИИ-агента",
-        "2–4 недели",
-        "Вместе с командой напишем код, проведём тесты и определим критерии готовности к запуску.",
-      ],
-      [
-        "Внешний AI-архитектор",
-        "2–6 месяцев",
-        "Разбираем архитектуру один или два раза в неделю. Между встречами консультирую команду.",
-      ],
-    ]
-)
-  .map(
-    ([title, period, desc]) =>
-      `<details><summary>${title}<small>${period}</small>${icon("M5 12h14M12 5v14")}</summary><p>${desc}</p></details>`,
-  )
-  .join("")}
+<section id="services" class="scene" data-scene="camp">
+<div class="copy">
+<h2>${t("Сотрудничество", "Collaboration")}</h2>
+<p class="lead">${t("Помогу вашей команде собрать прототип агента, найти причины сбоев и проверить, что исправления работают. На конференциях и митапах рассказываю об обучении моделей и показываю агентов в деле.", "I can help your team build an agent, find where it fails and measure whether a fix works. I speak about training models and building agents, with demos from my own projects.")}</p>
+<ol class="formats">${formats.map(([title, period, text]) => `<li><h3>${title}</h3><small>${period}</small><p>${text}</p></li>`).join("")}</ol>
 <div class="links">${link("https://t.me/Krestnikov", t("Обсудить проект", "Discuss a project"))}${link("mailto:" + email + "?subject=" + encodeURIComponent(t("Приглашение выступить", "Speaking invitation")), t("Пригласить выступить", "Invite me to speak"))}</div>
-</div></section>
+</div>
+</section>
 </main>
-<dialog aria-label="${t("Студия частиц", "Particle studio")}">
-<div class="studio-head"><small><span id="points">65 536</span> ${t("частиц", "particles")} <span id="fps" aria-hidden="true"></span></small>
-<small class="hint">${t("Вращайте мышью или стрелками", "Drag or use arrow keys to rotate")}</small>
-<button id="close" aria-label="${t("Свернуть", "Close")}">${icon("M5 5l14 14M5 19 19 5")}</button></div>
-<div class="tools">
-<div class="colors" role="group" aria-label="${t("Цвет", "Color")}">
-${[t("Пламя", "Flame"), t("Лёд", "Ice"), t("Сирень", "Lilac")].map((color, i) => `<button aria-label="${color}" aria-pressed="${!i}"></button>`).join("")}
+<footer class="scene" id="contact" data-scene="lake">
+<div class="copy">
+<h2>${contact}</h2>
+<a class="email" href="mailto:${email}">${email}</a>
+<div class="links">${link("https://t.me/Krestnikov", "Telegram")}${link("https://github.com/Rai220", "GitHub")}${link("https://www.linkedin.com/in/rai220/", "LinkedIn")}${link("https://habr.com/ru/users/Rai220/", "Habr")}</div>
 </div>
-<label>${t("Скорость", "Speed")}<input type="range" min="0.25" max="2" step=".25" value="1"></label>
-<button id="reset">${icon("M3 4v6h6M3 10a9 9 0 1 1 1 7")}${t("Сбросить", "Reset")}</button>
-</div>
-</dialog>
-<footer class="wrap" id="contact">
-<div class="sunrise" aria-hidden="true"></div>
-<h2>${contact}</h2><div><a class="email" href="mailto:${email}">${email}${arrow}</a>
-<div class="links">${link("https://t.me/Krestnikov", "Telegram")}${link("https://github.com/Rai220", "GitHub")}${link("https://www.linkedin.com/in/rai220/", "LinkedIn")}${link("https://habr.com/ru/users/Rai220/", "Habr")}</div></div>
-<div class="bottom"><a href="${home}">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Наверх", "Top")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>
-</footer>`;
+<div class="bottom"><a href="${home}">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Подняться на вершину", "Back to the summit")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>
+</footer>
+<div id="meter" aria-hidden="true"><svg viewBox="0 0 160 44" fill="none"><path class="track" d=""/><path class="run" d=""/><circle r="3.5"/></svg><p>loss <b>4.72</b></p></div>`;
   return shell
     .replace('<html lang="ru">', `<html lang="${lang}">`)
     .replace("<!-- metadata -->", () => metadata)
-    .replace("<!-- portfolio -->", () => body);
+    .replace("<!-- portfolio -->", () => (en ? body : glue(body)).replace(/(GPT|ИИ|AI)-(?=[^<>]*<)|(harness|bench)-(?=[^<>]*<(?!\/h3))/g, "$&\u2060"));
 }
