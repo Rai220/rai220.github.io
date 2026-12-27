@@ -61,6 +61,7 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
     <div class="subtitles">
       <p></p>
       <a><span></span>${icon("M5 12h14m-6-6 6 6-6 6")}</a>
+      <button type="button" id="keepsake" hidden>${icon("M2 5h20v14H2zM2 6l10 7L22 6")}${t("Открытка", "Postcard")}</button>
     </div>
     <div class="controls">
       ${button("hold", "", "")}
@@ -81,6 +82,7 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
     listen = find("#listen"), hold = find("#hold"), view = find(".view"),
     prev = find<HTMLButtonElement>("#prev"), next = find<HTMLButtonElement>("#next");
   listen.replaceChildren(sound.querySelector("svg")!.cloneNode(true));
+  const keepsake = find<HTMLButtonElement>("#keepsake");
   const works = [...document.querySelectorAll(".work")];
   const bars = [...dialog.querySelectorAll("i")];
   let shots = measure(), time = 0, last = 0, frame = 0, current = -1, playing = true;
@@ -116,11 +118,9 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
       next.disabled = index === chapters.length - 1;
       title.textContent = two(index + 1) + " / " + two(chapters.length) + "   " + name;
     }
-    const section = id === "about" && time >= 7.2 ? "services" : id;
-    if (link.hash !== "#" + section) {
-      link.href = "#" + section;
-      link.querySelector("span")!.textContent = index ? document.querySelector(`#nav a[href="#${section}"]`)!.textContent : t("К началу", "Back to start");
-    }
+    let section: string = id === "about" && time >= 7.2 ? "services" : id;
+    let action = "";
+    if (keepsake.hidden !== (time < 57.5)) keepsake.hidden = time < 57.5;
     let text: string = line, stillFile: string = file;
     if (live && time < 4.5) text = t("Коснитесь неба над озером, чтобы увидеть звездопад.", "Touch the sky above the lake to send a shower of stars across it.");
     if (time >= 7.2 && time < 10) text = t("У костра можно обсудить идею нового агента.", "Meet by the fire to talk about building an agent together.");
@@ -136,7 +136,16 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
     if (time >= 25 && time < 34 && works.length) {
       const work = works[Math.min(works.length - 1, Math.max(0, Math.round((time - 25.4) * (works.length - 1) / 7.2)))];
       text = work.querySelector("h3")!.textContent!;
-      stillFile = work.id;
+      stillFile = section = work.id;
+      action = t("К проекту", "View project");
+    }
+    if (time >= 44.2 && time < 53) {
+      section = time < 47.4 ? "cubic" : time < 49.3 ? "sdk" : "gigachat4";
+      action = t("Подробнее", "Read more");
+    }
+    if (link.hash !== "#" + section) {
+      link.href = "#" + section;
+      link.querySelector("span")!.textContent = action || (index ? document.querySelector(`#nav a[href="#${section}"]`)!.textContent : t("К началу", "Back to start"));
     }
     if (caption.textContent !== text) {
       caption.textContent = text;
@@ -211,8 +220,16 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
   };
   still.addEventListener("change", motion);
   document.addEventListener("visibilitychange", visibility);
-  dialog.oncancel = (e) => { e.preventDefault(); close() };
-  find("#leave").onclick = close;
+  // A complete screening ends at the summit. An early exit returns to the launch point.
+  const leave = () => time === 60 ? link.click() : close();
+  dialog.oncancel = (e) => { e.preventDefault(); leave() };
+  find("#leave").onclick = leave;
+  keepsake.onclick = () => {
+    link.click();
+    const card = document.querySelector<HTMLButtonElement>("#postcard")!;
+    card.focus({ preventScroll: true });
+    card.click();
+  };
   link.onclick = (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     // Land directly on the chapter being watched, without traversing the

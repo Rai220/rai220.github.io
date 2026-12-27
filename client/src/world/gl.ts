@@ -71,6 +71,7 @@ export function program(gl: GL, vs: string, fs: string, name: string): Program {
     gl.useProgram(p);
     // Every sampler keeps one texture unit for the life of the page.
     for (const [sampler, unit] of Object.entries(UNITS)) {
+      if (!vs.includes(sampler) && !fs.includes(sampler)) continue;
       const at = gl.getUniformLocation(p!, sampler);
       if (at) gl.uniform1i(at, unit);
     }

@@ -87,9 +87,17 @@ try {
       ctx.imageSmoothingQuality = "high";
       const width = source.height * shot.width / shot.height;
       ctx.drawImage(source, source.width - width, 0, width, source.height, 0, 0, shot.width, shot.height);
-      return shot.toDataURL("image/webp", project ? 0.7 : 0.74);
+      const full = shot.toDataURL("image/webp", project ? 0.7 : 0.74);
+      if (!project) return { full };
+      // The project index only needs a small print of each sculpture.
+      shot.width = 144;
+      shot.height = 112;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(source, source.width - width, 0, width, source.height, 0, 0, shot.width, shot.height);
+      return { full, thumb: shot.toDataURL("image/webp", 0.78) };
     }, { name, selector, fraction });
-    frames.push([name, Buffer.from(url.split(",")[1], "base64")]);
+    frames.push([name, Buffer.from(url.full.split(",")[1], "base64")]);
+    if (url.thumb) frames.push([`${name}-small`, Buffer.from(url.thumb.split(",")[1], "base64")]);
   }
   await page.close();
   for (const lang of ["ru", "en"]) {

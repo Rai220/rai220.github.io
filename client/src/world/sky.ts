@@ -1,3 +1,4 @@
+import { Aurora } from "./aurora";
 import galaxyUrl from "./galaxy.webp?url";
 import { buffer, program, texture, UNITS, type GL, type Program } from "./gl";
 import { AIR, FRAME, SKY } from "./glsl";
@@ -185,11 +186,13 @@ export class Sky {
   private store: WebGLBuffer;
   private count = 0;
   readonly meteors: Meteors;
+  readonly aurora: Aurora;
   readonly lake = new Float32Array(4);
   constructor(private gl: GL) {
     this.program = program(gl, VS, FS, "sky");
     this.points = program(gl, STAR_VS, STAR_FS, "stars");
     this.meteors = new Meteors(gl);
+    this.aurora = new Aurora(gl);
     this.empty = gl.createVertexArray()!;
     this.stars = gl.createVertexArray()!;
     gl.bindVertexArray(this.stars);
@@ -242,13 +245,16 @@ export class Sky {
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (stars > 0.01 && this.count) {
-      gl.uniform1f(this.points.use().u("uGrain"), grain);
-      gl.bindVertexArray(this.stars);
+    if (stars > 0.01 && (this.count || this.lake[3] > 0.001)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
-      gl.drawArrays(gl.POINTS, 0, this.count);
-      this.meteors.draw(time, grain);
+      if (this.lake[3] > 0.001) this.aurora.draw(this.lake);
+      if (this.count) {
+        gl.bindVertexArray(this.stars);
+        gl.uniform1f(this.points.use().u("uGrain"), grain);
+        gl.drawArrays(gl.POINTS, 0, this.count);
+        this.meteors.draw(time, grain);
+      }
       gl.disable(gl.BLEND);
     }
     gl.enable(gl.CULL_FACE);

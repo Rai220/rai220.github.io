@@ -207,3 +207,20 @@
   }
   #flight .view[data-file="lake-tall"] { background-position: center; bottom: 0 }
 }
+#flight #keepsake {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: 8px;
+  margin-left: 1.3rem;
+  padding: 0 15px;
+  border-radius: 24px;
+  border: 1px solid #fff5e99c;
+  width: auto;
+  height: 42px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+#keepsake svg { width: 19px }
+@media (max-width: 23em) {
+  #flight #keepsake { margin-left: .5rem; padding-inline: 10px; font-size: .9375rem }
+}

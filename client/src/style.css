@@ -414,17 +414,24 @@ p {
   right: 0;
   top: max(12svh, var(--head));
   text-align: center;
-  font-size: min(8.8vw, 14svh);
+  font-size: min(8.35vw, 13.2svh);
   line-height: .91;
   font-stretch: 145%;
-  letter-spacing: -.01em;
+  letter-spacing: -.022em;
   opacity: var(--here, 1);
   pointer-events: none;
   filter: drop-shadow(0 3px 12px #10284866);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1 span { animation: sunrise .95s cubic-bezier(.22,.8,.16,1) backwards }
+  .hero h1 span + span { animation-delay: .09s }
+  @keyframes sunrise {
+    from { transform: translateY(.2em); opacity: .34; letter-spacing: .016em }
+  }
+}
 .hero h1 span {
   display: block;
-  background: linear-gradient(165deg, #fffdf1 20%, #f4efe4 60%, #ffc87c);
+  background: linear-gradient(161deg, #fffdf3 23%, #fff1dc 73%, #ffc685);
   color: transparent;
   background-clip: text;
 }
@@ -1019,9 +1026,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 .live #projects > .copy {
   width: auto;
+  padding-bottom: calc(var(--ribbon) + 4svh + 20px);
 }
 .live #projects .lead {
-  font-size: clamp(1.25rem, 2vw, 2rem);
+  font-size: clamp(1.125rem, min(2vw,3.3svh), 1.75rem);
   line-height: 1.32;
   max-width: 24em;
   text-wrap: balance;
@@ -1060,8 +1068,98 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   margin-bottom: 14px;
 }
 .work .tags {
-  font-size: 0.9375rem;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: .9375rem;
   margin-bottom: 10px;
+}
+.tags a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-block: 9px;
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tags svg { width: 17px; height: 17px }
+.tags a:hover { text-decoration: underline; text-underline-offset: .2em }
+#projects { --ribbon: clamp(44px, 7svh, 68px) }
+.strip {
+  display: grid;
+  grid-auto-columns: minmax(0,1fr);
+  grid-auto-flow: column;
+  width: min(100%, 31rem, 44vw);
+  height: var(--ribbon);
+  position: relative;
+  gap: clamp(4px, .54vw, 10px);
+  margin-bottom: 16px;
+}
+.live .strip {
+  position: sticky;
+  z-index: 2;
+  top: calc(96svh - var(--ribbon));
+  margin-block: calc(0px - var(--ribbon) - 4svh) 4svh;
+}
+.strip a {
+  min-width: 0;
+  position: relative;
+  transition: transform .26s;
+}
+.strip a::before {
+  content: attr(data-number);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  background: #3b2443;
+}
+.strip img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--ribbon);
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid #fff6dfad;
+  box-shadow: 0 3px 16px #210d3152;
+}
+.strip span {
+  position: absolute;
+  width: max-content;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 3px);
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: .9375rem;
+  color: var(--paper);
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  transition: .22s;
+}
+.strip a:first-child span { left: 0; transform: none }
+.strip a:last-child span { left: auto; right: 0; transform: none }
+.strip a[aria-current] img { outline: 2px solid var(--paper); outline-offset: 2px }
+.strip a:is(:focus-visible,:hover) { transform: translateY(-6px); z-index: 1 }
+.strip a:is(:focus-visible,:hover) span { opacity: 1 }
+@media (max-aspect-ratio: 17/20), (max-height: 550px), (max-width: 58em) {
+  .strip { width: min(100%, 30rem); margin-inline: auto }
+  .live .strip { position: relative; top: auto }
+  .live #projects .lead { max-width: 26em }
+  #projects { --ribbon: clamp(44px,10vw,56px) }
+  .strip span { display: none }
+  .strip a:focus-visible span { display: block }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 17/20) {
+  #projects { --ribbon: 42px }
+  .live #projects .lead { font-size: 1rem; max-width: none }
+  .live #projects > .copy { padding-bottom: calc(var(--ribbon) + 4svh + 9px) }
+  .live .strip { width: min(22rem,100%); margin-inline: 0 }
 }
 .work p:not(.tags) {
   font-size: 1.125rem;
@@ -1246,6 +1344,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 #services h2 {
   --wide: 112%;
+  font-size: clamp(2.25rem, 4.5vw, 4.4rem);
+}
+@media (min-aspect-ratio: 17/20) and (max-width: 44em) {
+  #services h2, #media h2, #best h2 { font-size: min(5vw, 2.25rem) }
 }
 .formats {
   margin-top: 34px;
@@ -1296,12 +1398,32 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   max-width: 100%;
 }
 #contact .arrival {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 44px);
   font-weight: 500;
   font-size: .9375rem;
   letter-spacing: .09em;
   text-transform: uppercase;
   margin-bottom: 1svh;
 }
+#postcard { display: none }
+.js #postcard {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font: 500 1rem/1.25 Geologica, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 10px 17px;
+  border: 1px solid #fff3de88;
+  border-radius: 32px;
+  background: #0a192b82;
+  text-shadow: none;
+  transition: color .25s, background .25s;
+}
+.js #postcard:hover { background: var(--paper); color: var(--night) }
+#postcard svg { width: 20px }
 #contact h2 {
   font-size: clamp(1.875rem, min(4.2vw, 7.1svh), 5.5rem);
   margin-bottom: 1.3svh;
@@ -1362,7 +1484,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   #contact::before {
     background: linear-gradient(transparent 51%, #071028ac 71%, #050e20ed);
   }
-  #contact .arrival { margin-bottom: 4px }
+  #contact .arrival { margin-bottom: 7px; justify-content: center }
+  #contact .arrival p { display: none }
+  .js #postcard { font-size: .9375rem; padding-block: 7px }
   #contact .links, .bottom { justify-content: center }
   #contact .links { margin-top: 16px }
   #contact .links a { padding-block: 6px }
@@ -1379,7 +1503,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   #contact .links a { justify-content: space-between }
 }
 @media (max-height: 630px) and (min-aspect-ratio: 17/20), (max-height: 735px) and (max-aspect-ratio: 17/20) {
-  #contact .arrival { display: none }
+  #contact .arrival p { display: none }
+  #contact .arrival { margin: 0 0 5px }
+  .js #postcard { padding-block: 5px; font-size: .9375rem }
   #contact { padding-bottom: max(6px, env(safe-area-inset-bottom)) }
   #contact h2 { margin-bottom: 0 }
   #contact .links { margin-top: 6px }
@@ -1422,6 +1548,26 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 .live.moved #meter {
   opacity: 1;
+  pointer-events: auto;
+}
+#meter::before {
+  content: attr(aria-label);
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  bottom: 100%;
+  border-radius: 8px;
+  background: var(--night);
+  color: var(--paper);
+  padding: 5px 10px;
+  opacity: 0;
+  transform: translateY(5px);
+  pointer-events: none;
+  transition: .25s;
+}
+#meter:hover::before {
+  opacity: 1;
+  transform: none;
 }
 #meter svg {
   width: 100%;
@@ -1439,7 +1585,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 #meter circle {
   fill: var(--signal);
 }
-#meter p {
+#meter span {
+  display: block;
   text-align: right;
 }
 #meter b {
@@ -1458,123 +1605,73 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     display: none;
   }
 }
-/* Below this width the links move into a menu. */
+/* The full illustrated index is one click away from the title or the profile. */
+.intermission { overflow: hidden }
+.js:not(.plain-nav) #nav a:is([href="#services"],[href="#best"],[href="#media"],[href="#career"]) { display: none }
+.js:not(.plain-nav) #menu {
+  margin-left: 1.3vw;
+  width: auto;
+  height: 44px;
+  padding: 0 19px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 52%, transparent);
+  border-radius: 30px;
+  transition: transform .4s, background .25s, color .25s;
+}
+.js:not(.plain-nav) #menu:is(:hover,[aria-expanded="true"]) {
+  background: var(--ink);
+  color: rgb(var(--veil));
+  text-shadow: none;
+}
+.js header { gap: clamp(16px, 4.8vw, 110px) }
+.js nav { gap: clamp(19px, 2.6vw, 60px) }
+.js :is(nav a,.language) { background-size: 0 1px }
+.js :is(nav a:hover, nav a[aria-current="true"], .language:hover) { background-size: 100% 1px }
+html:is(.plain-nav,:not(.js)) #nav {
+  overflow-x: auto;
+  mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+  padding-right: 32px;
+}
+html:is(.plain-nav,:not(.js)) #nav:focus-within { mask-image: none }
 @media (max-width: 70em) {
-  html:not(.js) header { gap: 16px }
-  html:not(.js) nav {
-    overflow-x: auto;
-    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
-    padding-right: 32px;
-  }
-  html:not(.js) nav:focus-within { mask-image: none }
-  .js #menu {
-    display: grid;
-  }
-  #menu[aria-expanded="true"] path {
-    d: path("M5 5 19 19 M19 5 5 19");
-  }
-  .js nav {
-    position: absolute;
-    inset: calc(100% - 4px) var(--edge) auto;
-    display: grid;
-    gap: 0;
-    padding: 6px 16px;
-    max-height: calc(100dvh - var(--head) - 8px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    background: var(--paper);
-    color: var(--night);
-    text-shadow: none;
-    border-radius: 14px;
-    font-size: 1.0625rem;
-    box-shadow: 0 18px 60px #0613234a;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(-10px);
-    transition: 0.22s;
-  }
-  .js nav a {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 10px 0;
-    background: none;
-  }
-  .js nav a:focus-visible {
-    outline: 2px solid #175b63;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-  .js nav a::before {
-    content: "";
-    flex: 0 0 64px;
-    height: 42px;
-    border-radius: 5px;
-    background: var(--night) var(--preview, none) 97% center / 155% auto;
-  }
-  .js nav a::after {
-    content: "";
-    margin-left: auto;
-    margin-right: 4px;
-    width: 7px;
-    height: 7px;
-    border: solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
-  }
-  .js nav a[aria-current="true"] {
-    font-weight: 700;
-    color: #175b63;
-  }
-  .js nav a + a {
-    border-top: 1px solid #0d22301f;
-  }
-  .js header:has(#menu[aria-expanded="true"]) nav {
-    visibility: visible;
-    opacity: 1;
+  header, .js header { gap: 24px }
+  .tools { gap: 0 }
+  .language { padding-inline: 12px }
+  .tools #sound { width: 44px; padding: 0 }
+  #sound span { display: none }
+  #sound[data-wanted]::after { left: 27px }
+  .js nav { gap: 2.1vw }
+}
+@media (max-width: 58em) {
+  .js:not(.plain-nav) #nav { display: none }
+  .js:not(.plain-nav) #menu { margin-left: 7px; gap: 7px; padding: 0 14px; font-size: .9375rem; height: 40px }
+}
+@media (max-width: 34em) {
+  header,.js header { gap: 10px }
+  .logo img { width: 46px }
+  .tools .language { padding-inline: 9px }
+}
+@media (max-width: 22em), (max-height: 430px) {
+  .js:not(.plain-nav) #menu { padding-inline: 10px; margin-left: 3px }
+  .js:not(.plain-nav) #menu span { display: none }
+}
+
+/* Keep a compass within reach when the chapter links and elevation profile fold away. */
+@media (max-width: 53.75em) and (min-height: 500px) {
+  html.js.down:not(.plain-nav) header:not(:has(:focus-visible)) #menu {
     transform: none;
-    /* Visible at once: the first link takes the focus as the menu opens. */
-    transition-property: opacity, transform;
-  }
-  /* Load the thumbnails only when the menu opens. */
-  header:has(#menu[aria-expanded="true"]) a[href="#about"] { --preview: url(/scenes/camp.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#career"] { --preview: url(/scenes/valley.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#research"] { --preview: url(/scenes/salt.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#projects"] { --preview: url(/scenes/project-1.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#media"] { --preview: url(/scenes/mosaic.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#best"] { --preview: url(/scenes/cinema.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#services"] { --preview: url(/scenes/camp.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/summit-ru.webp) }
-  :lang(en) header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/summit-en.webp) }
-  .tools {
-    gap: 0;
-  }
-  .language {
-    padding-inline: 12px;
-  }
-}
-@media (min-width: 34em) and (max-width: 70em) and (max-height: 536px) {
-  .js nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 28px;
-    font-size: 1rem;
-  }
-  .js nav a { gap: 9px; padding: 7px 0 }
-  .js nav a::before { flex-basis: 50px; height: 34px }
-  .js nav a:nth-child(2) { border-top: 0 }
-}
-/* Links and a word for the sound do not fit side by side in a small window. */
-@media (max-width: 76em) {
-  .tools #sound {
-    width: 44px;
+    width: 42px;
+    height: 42px;
     padding: 0;
+    justify-content: center;
+    background: #081928aa;
+    color: var(--paper);
+    border-color: #fff9e670;
+    pointer-events: auto;
   }
-  #sound span {
-    display: none;
-  }
-  #sound[data-wanted]::after {
-    left: 27px;
-  }
+  .down header:not(:has(:focus-visible)) #menu span { display: none }
 }
 
 /* Upright screens: the picture above, the words below. */

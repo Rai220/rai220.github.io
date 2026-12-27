@@ -4,9 +4,13 @@ A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https:
 
 Each stack of stones represents a benchmark score. On the salt flat, each ball stands for one per cent of probability in the NeurIPS experiment. In the gallery, each small cube in the SDK sculpture stands for a thousand downloads.
 
-[Lake on desktop](docs/desktop.jpg) · [Summit on desktop](docs/desktop-summit.jpg) · [Lake on mobile](docs/mobile.jpg) · [Summit on mobile](docs/mobile-summit.jpg)
+[Lake on desktop](docs/desktop.jpg) · [Route map](docs/route.jpg) · [Summit on desktop](docs/desktop-summit.jpg) · [Lake on mobile](docs/mobile.jpg) · [Summit on mobile](docs/mobile-summit.jpg)
+
+Open the [illustrated map](https://krestnikov.org/#route) from the header or the altitude profile. Each of its nine markers links to a stop on the page. You can move between them with the arrow keys. In the dunes, pick a sculpture from the thumbnail strip to see that project.
 
 Choose **Watch flight** at the lake for a one-minute tour through eight chapters. Pause, scrub, skip chapters or follow the caption link straight to the relevant section. The camera button saves the current view as a JPEG without the controls. At the lake, touch the sky to start a meteor shower or the water to send ripples across the reflection.
+
+At the end of the tour, close the player to stay on the summit. **Summit postcard** creates a dated 1800 × 1200 JPEG of the summit or the lake. The optional name and the exported image stay on the visitor’s device.
 
 ## Run locally
 
@@ -100,7 +104,10 @@ Start `npm run dev` on port 5000, then run the following in another terminal. Pl
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 node scripts/stills.mjs
+node scripts/atlas.mjs
 ```
+
+The stills script also makes the 144 × 112 gallery thumbnails. The second script paints the illustrated map independently. Its artwork and the markers in `client/src/atlas.ts` share a 1000-unit square. The map and postcard editor load on demand. Their dialogs pause the world renderer while open.
 
 ### Regenerate the terrain
 

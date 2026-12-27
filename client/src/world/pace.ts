@@ -54,7 +54,9 @@ export class Pace {
   frame(seconds: number): boolean {
     const { times, sharp } = this;
     this.spent += seconds;
-    if (times.push(seconds) < 24 && (times.length < 12 || this.spent < 0.6)) return false;
+    // On a struggling GPU twelve frames may take several seconds. Six are
+    // enough to distinguish sustained overload from a single compilation stall.
+    if (times.push(seconds) < 24 && (times.length < 12 || this.spent < 0.6) && (times.length < 6 || this.spent < 1)) return false;
     // The average, because a machine that misses every third picture is late although most of them are in time.
     // The two longest do not count: single hiccups come from elsewhere.
     times.sort((a, b) => a - b);
@@ -88,7 +90,7 @@ export class Pace {
     this.loose = 0;
     this.from ??= { sharp, time };
     const { from } = this;
-    if (from.sharp > floor && sharp < Math.max(floor * 1.01, from.sharp * 0.7) && time > from.time * 0.92) {
+    if (time < 1 / 18 && from.sharp > floor && sharp < Math.max(floor * 1.01, from.sharp * 0.7) && time > from.time * 0.92) {
       // Half the pixels and not a bit faster: it is not the pixels.
       this.beat = mean;
       this.sharp = from.sharp;

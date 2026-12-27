@@ -2,7 +2,9 @@
 
 The portfolio follows the climb from a moonlit pier to the summit at sunrise. The route starts at the lake and passes the base camp, cinema, mosaic, dunes, salt flat and valley trail before reaching the crag. Show Cubic, the Python SDK and GigaChat 4 in chronological order on the trail. Keep the tour, the altitude profile, the navigation and the still views in the same order.
 
-One wanderer, one accent. The orange scarf, the primary button and the correct answer on the salt flat share the same colour. Do not spend it elsewhere.
+The map uses the orange of the scarf to mark the reader’s current stop. The route starts at the pier, with separate markers for the two sections in camp. Map labels are HTML links and stay readable without the artwork.
+
+One wanderer, one accent. The orange scarf, the primary button and the correct answer on the salt flat share the same colour as the current stop on the map.
 
 Text stays on the left on wide screens and at the bottom on phones. The picture leaves room for it, so there are no boxes behind words. Use dark ink over snow and salt, light ink everywhere else.
 

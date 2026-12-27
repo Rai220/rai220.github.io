@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Rail } from "../client/src/world/rail";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { decode, Decoder } from "../client/src/world/codec";
@@ -297,4 +298,41 @@ test("The sharpness finds its level within seconds and stays there", () => {
   let last = 0;
   const hiccups = watch(60, (_, t) => (t - last > 2 ? ((last = t), 80) : 6), 30);
   assert.ok(hiccups.changes.every(({ sharp }) => sharp > 1.25));
+});
+
+test("The guide and summit postcard open on demand and every thumbnail leads to its own sculpture", async () => {
+  const map = await asset("/scenes/atlas.webp");
+  assert.equal(map.toString("ascii", 8, 12), "WEBP");
+  assert.ok(kib(map) < 260);
+  for (const path of PAGES) {
+    const html = await readFile(base + path + "index.html", "utf8");
+    assert.match(html, /id="menu"[^>]*aria-haspopup="dialog"/);
+    assert.match(html, /id="meter"[^>]*aria-haspopup="dialog"/);
+    assert.match(html, /id="contact"[^]*?id="postcard"[^>]*aria-haspopup="dialog"/);
+    assert.ok(!html.includes("atlas.webp"));
+    const gallery = html.match(/class="strip"[^]*?<\/div>/)?.[0] ?? "";
+    const ids = portfolio.ru.projects.map(project => "project-" + project.id);
+    assert.deepEqual(Array.from(gallery.matchAll(/href="#([^"]+)"/g), m => m[1]), ids);
+    let size = 0;
+    for (const id of ids) {
+      const src = "/scenes/" + id + "-small.webp";
+      assert.ok(gallery.includes('src="' + src + '"'));
+      const thumb = await asset(src);
+      assert.equal(thumb.toString("ascii", 8, 12), "WEBP");
+      size += kib(thumb);
+    }
+    assert.ok(size < 30);
+  }
+});
+
+test("The camera crosses north along the shorter arc in either direction", () => {
+  for (const [from, to] of [[289, 9], [9, 289]]) {
+    const rail = new Rail(() => [from, to].map((yaw, i) => ({
+      at: ["#bend", i], eye: [0, 0, 0], yaw, pitch: 0, fov: 45, mood: 2
+    })));
+    rail.measure(([, fraction]) => fraction);
+    const [x, , z] = rail.at(.5).view.at;
+    const angle = Math.atan2(x, -z) * 180 / Math.PI;
+    assert.ok(Math.abs(angle + 31) < .001, String(angle));
+  }
 });

@@ -14,7 +14,6 @@ poster.onload = poster.onerror = checkPoster;
 // Header: menu, language link that keeps the reader's place, current section.
 const menu = $<HTMLButtonElement>("#menu"),
   language = $<HTMLAnchorElement>(".language");
-const close = () => menu.setAttribute("aria-expanded", "false");
 const stops = all(".scene, .mark, .work");
 /** The other language opens where the reader is, in this tab or in a new one. */
 const follow = () => {
@@ -25,24 +24,40 @@ const follow = () => {
   language.hash = here.pop()?.id ?? "";
 };
 for (const when of ["pointerdown", "click"]) language.addEventListener(when, follow);
-menu.onclick = () => {
-  const open = menu.getAttribute("aria-expanded") !== "true";
-  menu.setAttribute("aria-expanded", String(open));
-  // The links stand before the button in the document, so the next Tab would pass them by.
-  if (open) $("#nav a").focus();
-};
-document.addEventListener("click", (e) => {
-  if (!menu.contains(e.target as Node)) close();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-    close();
-    menu.focus();
+// Load the illustrated guide only when it is opened. The ordinary links
+// remain in the document, including when a deployment interrupts a request.
+const meter = $<HTMLButtonElement>("#meter");
+async function guide() {
+  if (menu.getAttribute("aria-expanded") === "true") return;
+  menu.setAttribute("aria-expanded", "true");
+  try {
+    const { atlas } = await import("./atlas");
+    await atlas(links, english);
+  } catch (error) {
+    console.warn(error);
+    root.classList.add("plain-nav");
+    links[0].focus();
+  } finally {
+    menu.setAttribute("aria-expanded", "false");
   }
-});
-$("header").addEventListener("focusout", (e) => {
-  if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) close();
-});
+}
+menu.onclick = meter.onclick = guide;
+
+const card = $<HTMLButtonElement>("#postcard");
+card.onclick = async () => {
+  if (card.hasAttribute("aria-busy")) return;
+  card.setAttribute("aria-busy", "true");
+  try {
+    const { postcard } = await import("./postcard");
+    postcard(english);
+  } catch (error) {
+    console.warn(error);
+    // A full-size still is also a souvenir when the editor cannot load.
+    location.assign("/scenes/summit-" + (english ? "en" : "ru") + ".webp");
+  } finally {
+    card.removeAttribute("aria-busy");
+  }
+};
 
 // The route profile rises from the waterline to the summit.
 const scenes = all(".scene"),
@@ -51,7 +66,8 @@ const scenes = all(".scene"),
   run = $<SVGPathElement>("#meter .run"),
   dot = $<SVGCircleElement>("#meter circle"),
   intro = $(".intro"),
-  afield = all("#projects > .copy, .work");
+  afield = all("#projects > .copy, .work"),
+  picks = all(".strip a");
 // Phones tint their status bar with the sky of the current place.
 const theme = $<HTMLMetaElement>('meta[name="theme-color"]'),
   /** Sky at the upper edge of the picture, on wide and on upright screens. */
@@ -128,7 +144,12 @@ function place() {
   // on wide screens beside the work. Before they would cross sails, stone or bright sand they are gone.
   const tall = innerWidth / innerHeight < 0.85,
     rest = innerHeight - parseFloat(getComputedStyle(afield[0]).paddingBottom);
+  let currentWork = -1;
   afield.forEach((el, i) => {
+    if (i) {
+      const {top,bottom} = el.getBoundingClientRect();
+      if (top <= innerHeight * .5 && bottom > innerHeight * .5) currentWork = i - 1;
+    }
     const low = el.lastElementChild!.getBoundingClientRect().bottom,
       top = el.firstElementChild!.getBoundingClientRect().top,
       // The first of them is solid where a link leaves it, whatever the size of the window.
@@ -136,6 +157,10 @@ function place() {
     el.style.setProperty("--here", Math.max(0, Math.min(1, here)).toFixed(2));
     // What cannot be seen must not catch a click that was meant for the picture.
     el.style.pointerEvents = here > 0.05 || !root.classList.contains("live") ? "" : "none";
+  });
+  picks.forEach((a, i) => {
+    if (currentWork === i) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
   });
   let current = scenes[0];
   for (const s of scenes) if (s.getBoundingClientRect().top < innerHeight * 0.45) current = s;
@@ -346,7 +371,7 @@ all<HTMLElement>(".formats li").forEach((el, i) => {
 });
 document.addEventListener("click", (e) => {
   const on = e.target as Element;
-  if (on.closest("a, button, input, label") || getSelection()?.toString()) return;
+  if (on.closest("a, button, input, label, dialog:not(#flight)") || getSelection()?.toString()) return;
   world?.poke((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / $("#world").clientHeight) * 2);
 });
 
@@ -508,3 +533,10 @@ async function launch() {
   }
 }
 requestAnimationFrame(() => setTimeout(launch, 0));
+
+// A link to the illustrated index opens it above the lake.
+function routeLink() {
+  if (location.hash === "#route" && !document.querySelector("dialog[open]")) void guide();
+}
+addEventListener("hashchange", routeLink);
+routeLink();

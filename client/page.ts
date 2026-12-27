@@ -151,9 +151,12 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
     less: t("Меньше половины. Остальное рассыпалось по разным ошибкам.", "Less than half. The rest is scattered over different errors."),
     even: t("Преимущества нет. Одна связная ложь держится наравне с правдой.", "No advantage. One consistent lie holds its own against the truth."),
   };
+  const gallery = data.projects.map(({ id, title }, i) =>
+    `<a href="#project-${id}" aria-label="${escape(title)}" data-number="0${i + 1}"><img loading="lazy" fetchpriority="low" alt="" width="144" height="112" src="/scenes/project-${id}-small.webp"><span aria-hidden="true">${escape(title)}</span></a>`
+  ).join("");
   const works = data.projects.map(
     (item, i) => `<article class="work" id="project-${item.id}" data-work="${i}">
-<p class="tags">${escape(item.tech.join(" · "))}</p>
+<p class="tags"><a href="#projects" aria-label="${t("Все проекты", "All projects")}">${icon("M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z")}${i+1} / ${data.projects.length}</a>${escape(item.tech.join(" · "))}</p>
 <h3>${escape(item.title)}</h3>
 <p>${escape(item.description)}${item.id === "1" ? `<span class="pictured"> ${t("Один кубик здесь — тысяча загрузок.", "One small cube here is a thousand downloads.")}</span>` : ""}</p>
 <a class="open" href="${escape(item.url)}"><span>${t("Открыть", "Open")}</span><span class="where">${t("на GitHub", "on GitHub")}</span>${arrow}</a>
@@ -194,6 +197,9 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
         ["Внешний AI-архитектор", "2–6 месяцев", "Разбираем архитектуру один или два раза в неделю. Между встречами консультирую команду."],
       ];
   const watch = t("Смотреть полёт", "Watch flight");
+  const guide = t("Открыть карту маршрута", "Open route map");
+  const mapIcon = icon("M2 5.7 8.5 3l7 2.7L22 3v15.3L15.5 21l-7-2.7L2 21zM8.5 3v15.3m7-12.6V21");
+  const card = t("Открытка с вершины", "Summit postcard");
   const body = `<a class="skip" href="#about">${t("К содержанию", "Skip to content")}</a>
 <div id="world" aria-hidden="true">
 <picture id="poster"><source media="(max-aspect-ratio: 17/20)" srcset="/scenes/lake-tall.webp"><img src="/scenes/lake.webp" alt="" fetchpriority="high"></picture>
@@ -204,7 +210,7 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
 <div class="tools">
 ${button("sound", t("Звук", "Sound"), `${speaker}<span>${t("Звук", "Sound")}</span>`, `aria-pressed="false" ${hints}`)}
 <a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${en ? "RU" : "EN"}</a>
-${button("menu", t("Меню", "Menu"), icon("M3 8h18M3 16h18"), 'aria-controls="nav" aria-expanded="false"')}
+${button("menu", guide, `${mapIcon}<span>${t("Маршрут", "Route map")}</span>`, 'aria-haspopup="dialog" aria-expanded="false"')}
 </div>
 </header>
 <main>
@@ -223,8 +229,8 @@ ${button("watch", watch, `${reel}<span>${watch}<small>01:00</small></span>`, 'ar
 <section id="about" class="scene" data-scene="camp">
 <div class="copy">
 <h2>${about}</h2>
-<p class="lead">${t('Я инженер-практик (IC). Сам пишу код, ставлю эксперименты и проверяю, справится ли агент с реальной задачей.', 'I’m an individual contributor. I write code, design experiments and test whether an agent can finish a real task.')}</p>
-<p>${t("В ИТ с 2006 года. Всё это время делаю программы, которые разговаривают с человеком: чат-ботов, голосовую колонку, теперь агентов.", "I have worked in software since 2006. All that time I have been building programs that talk to people: chatbots, a smart speaker and now agents.")}</p>
+<p class="lead">${t('Мне интересно, как научить программу доводить дело до конца. Я пишу код, ставлю эксперименты и проверяю агентов на реальных задачах.', 'What does it take for a program to see a task through? I write code, run experiments and test agents on real work.')}</p>
+<p>${t("С 2006 года я делаю программы, с которыми можно разговаривать. Начинал с чат-ботов, потом была умная колонка Cubic. Сейчас работаю над агентами GigaChat.", "I’ve been building software you can talk to since 2006. I started with chatbots, then co-founded Cubic to build a smart speaker. Today I work on GigaChat agents.")}</p>
 <div class="links"><a href="#career">${t("От Cubic до GigaChat 4", "From Cubic to GigaChat 4")}${icon("M5 12h14m-6-6 6 6-6 6")}</a></div>
 </div>
 </section>
@@ -266,8 +272,9 @@ ${en ? "<p>All but the NeurIPS paper are in Russian.</p>\n" : ""}<ol class="list
 <section id="projects" class="scene" data-scene="dunes">
 <div class="copy">
 <h2>${projects}</h2>
-<p class="lead">${t("Библиотеки, тесты и шаблоны для ИИ-агентов. Весь код открыт.", "Libraries, benchmarks and templates for AI agents. All the code is open.")}</p>
+<p class="lead">${t("Открытые библиотеки, тесты и шаблоны для ИИ-агентов.", "Open-source libraries, benchmarks and templates for AI agents.")}</p>
 </div>
+<div class="strip" role="navigation" aria-label="${t("Выбор проекта", "Choose a project")}">${gallery}</div>
 ${works.join("\n")}
 </section>
 <section id="research" class="scene" data-scene="flat">
@@ -313,8 +320,8 @@ ${works.join("\n")}
 </article>
 <article class="mark" id="gigachat4">
 <p class="when">2026</p>
-<h3>${t("Агентность GigaChat 4", "GigaChat 4 as an agent")}</h3>
-<p>${t("Летом меня назначили ответственным за то, как GigaChat справляется с длинными задачами и работает в харнесах, где агент сам управляет файлами и терминалом. К тому времени мы с командой уже собрали harness-bench-fast, быстрый открытый бенчмарк. По нему команды обучения смотрели, где новый чекпоинт вырос, а где сломался.", "In the summer I became responsible for how GigaChat performs on long tasks and in harnesses, where an agent handles files and a terminal by itself. By then my team and I had built harness-bench-fast, a quick open benchmark. Training teams used it to see where a checkpoint had got better and where it had broken.")}</p>
+<h3>${t("Как GigaChat 4 решает задачи", "GigaChat 4 as an agent")}</h3>
+<p>${t("С лета я отвечаю за то, как GigaChat справляется с длинными задачами, сам работает с файлами и запускает команды в терминале. Чтобы сравнивать версии модели, мы с командой создали открытый набор тестов harness-bench-fast. Он помогает быстро заметить, где новая версия стала лучше, а где начала ошибаться.", "Since summer I’ve been responsible for how GigaChat handles long tasks, edits files and runs commands in a terminal. My team and I built harness-bench-fast, an open benchmark that helps training teams quickly spot improvements and regressions between model versions.")}</p>
 <table>
 <thead><tr><th>${t("Результат, %", "Score, %")}</th><th>3.5 Ultra</th><th>GigaChat 4</th></tr></thead>
 <tbody>${scores.map(([title, before, after]) => `<tr data-before="${before}" data-after="${after}" style="--before:${before}%;--after:${after}%"><th>${title}</th><td>${number(before)}</td><td>${number(after)}</td></tr>`).join("")}</tbody>
@@ -326,7 +333,8 @@ ${works.join("\n")}
 </main>
 <footer class="scene" id="contact" data-scene="summit">
 <div class="copy">
-<p class="arrival">${t("Вершина", "Summit")} · 189 ${t("м", "m")}</p>
+<div class="arrival"><p>${t("Вершина", "Summit")} · 189 ${t("м", "m")}</p>
+${button("postcard", card, icon("M2 4.5h20v15H2zM2 6l10 7 10-7M2 19l7-8m13 8-7-8") + card, 'aria-haspopup="dialog"')}</div>
 <h2>${contact}</h2>
 <div class="address"><a class="email" href="mailto:${email}">${email}</a>
 ${button("copy", t("Скопировать почту", "Copy email address"), icon("M9 8h11v13H9zM5 16H4V3h11v1"), `data-copied="${t("Скопировано", "Copied")}" data-selected="${t("Адрес выделен", "Address selected")}"`)}
@@ -335,7 +343,7 @@ ${button("copy", t("Скопировать почту", "Copy email address"), i
 </div>
 <div class="bottom"><a href="${home}">© ${new Date().getFullYear()} ${name}</a><a href="#top">${t("Вернуться к озеру", "Back to the lake")}${icon("M12 20V4M4 12l8-8 8 8")}</a></div>
 </footer>
-<div id="meter" aria-hidden="true"><svg viewBox="0 0 160 44" fill="none"><path class="track" d=""/><path class="run" d=""/><circle r="3.5"/></svg><p><b>0</b> ${t("м", "m")}</p></div>`;
+<button type="button" id="meter" aria-haspopup="dialog" aria-label="${guide}" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 160 44" fill="none"><path class="track" d=""/><path class="run" d=""/><circle r="3.5"/></svg><span><b>0</b> ${t("м", "m")}</span></button>`;
   return shell
     .replace('<html lang="ru">', `<html lang="${lang}">`)
     .replace("<!-- metadata -->", () => metadata)

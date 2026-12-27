@@ -24,16 +24,25 @@ function bite() {
   }
 }
 function moment(left?: IdleDeadline) {
+  if (!awake) {
+    busy = false;
+    return;
+  }
   // At a low frame rate the idle callback can *always* time out. Give it a
   // small budget of its own so even the last scenes are built before arrival.
   const until = performance.now() + 4;
+  // A shader waiting for the GPU should not block the next one from starting.
+  // Poll each blocked job at most once per slice.
+  let waiting = 0;
   while (jobs.length) {
-    if (bite() || (left && !left.didTimeout ? left.timeRemaining() < 5 : performance.now() >= until)) return void later(moment);
+    waiting = bite() ? waiting + 1 : 0;
+    if (waiting >= jobs.length || performance.now() >= until || (left && !left.didTimeout && left.timeRemaining() < 5)) break;
   }
   busy = false;
+  stir();
 }
 const stir = () => {
-  if (!awake || busy) return;
+  if (!awake || busy || !jobs.length) return;
   busy = true;
   later(moment);
 };
@@ -54,8 +63,12 @@ export function wake() {
   awake = true;
   stir();
 }
+export function pause() {
+  awake = false;
+}
 /** Nobody needs any of it any more. */
 export const drop = () => {
+  pause();
   jobs = [];
 };
 /** For inspection: waits until everything is made. */

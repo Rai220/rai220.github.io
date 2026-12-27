@@ -80,6 +80,14 @@ export class Rail {
   /** Call after layout changes. `locate` turns an anchor into a scroll position in pixels. */
   measure(locate: (a: Anchor) => number) {
     const rows = this.knots().map((k) => ({ s: locate(k.at), k, v: pack(k) })).sort((a, b) => a.s - b.s);
+    // Neighbouring scenes may describe the same heading a full turn apart.
+    // Unwrap before finding the tangents, so e.g. 289° to 9° keeps turning
+    // across north instead of spinning backwards over the salt flat.
+    for (let i = 1; i < rows.length; i++) {
+      const angles = rows[i].v, previous = rows[i - 1].v[3];
+      while (angles[3] - previous > 180) angles[3] -= 360;
+      while (angles[3] - previous < -180) angles[3] += 360;
+    }
     this.s = rows.map((r) => r.s);
     this.v = rows.map((r) => r.v);
     this.m = rows.map((r, i) => {

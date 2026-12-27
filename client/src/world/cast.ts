@@ -1,6 +1,7 @@
 import { buffer, program, texture, UNITS, type GL, type Program } from "./gl";
 import { AIR, FRAME, LAND, LAND_UV, WEATHER } from "./glsl";
 import type { M4 } from "./math";
+import { DECK } from "./places";
 import { CLOTH } from "./ribbon";
 import type { Shape } from "./shape";
 
@@ -85,7 +86,10 @@ void main() {
   if (vPos.y < uRes.w) discard;
   vec3 n = normalize(vNormal), v = normalize(uCam.xyz - vPos), l = uSun.xyz;
   if (!gl_FrontFacing) n = -n;
-  float gloss = vColor.a, lit = smoothstep(.05, .9, texture(tShade, landUV(vPos.xz)).r) * overcast(vPos), open = 1.;
+  // The summit rises above the valley shadow map. That map can still hold
+  // the light of the lake when the visitor takes a shortcut to the summit.
+  float daylight = vPos.y > ${DECK} ? 1. : smoothstep(.05, .9, texture(tShade, landUV(vPos.xz)).r);
+  float gloss = vColor.a, lit = daylight * overcast(vPos), open = 1.;
   vec3 albedo = vColor.rgb * vColor.rgb;
   if (vGlow.z >= 0.) albedo = mix(albedo, vec3(.018, .016, .022), texture(tPrint, vGlow.zw).r);
   float nl = dot(n, l), sun = max(0., nl * .92 + .08) * lit, nv = clamp(dot(n, v), 0., 1.);

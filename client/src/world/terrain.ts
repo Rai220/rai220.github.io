@@ -4,7 +4,7 @@ import { AIR, FRAME, LAND, LAND_UV, WEATHER } from "./glsl";
 import { EAST, HX, HZ, LX, LZ, NORTH, type Field } from "./field";
 import { spare, type Job } from "./idle";
 import { abs, floor, max, min, norm, sqrt, type M4, type V3 } from "./math";
-import { BENDS, FLAT } from "./places";
+import { BENDS, CAMP, FLAT } from "./places";
 import { SALT } from "./salt/crust";
 import { DENTS, Pits } from "./salt/pits";
 import { TILE } from "./scree";
@@ -542,6 +542,10 @@ export class Terrain {
   get triangles() {
     return this.count * CELLS * CELLS * 2;
   }
-  /** Ready to be seen from `eye`. */
-  ready = (eye: V3) => [this.pick(eye, false), this.shader, this.smoother].map((p) => p.ready()).every(Boolean);
+  /** The lights on the far shore are set by the first update. Prepare both
+   * views of that shore before the first draw, including its reflection. */
+  ready(eye: V3) {
+    const faces = eye[2] < CAMP[2] ? [this.face("SAND", "CAMP"), this.face("CAMP", "MIRRORED")] : [this.pick(eye, false)];
+    return [...faces, this.shader, this.smoother].map((p) => p.ready()).every(Boolean);
+  }
 }

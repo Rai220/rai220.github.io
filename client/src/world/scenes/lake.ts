@@ -49,6 +49,7 @@ export function lake({ engine }: Kit): Scene {
         start = { eye, shift, fov, yaw: 180, pitch: 0, mood: 5, veil: tall ? -0.78 : -0.38, corner: tall ? 0 : 1, rest: true };
       pier.at = add(eye, [-(tall ? 0.14 : 0.229) * ratio * metres, -0.75, metres / field]);
       const moon = tall ? title + 0.036 * visible : 0.153 * visible;
+      engine.sky.aurora.size = [ratio * field / 1.45, tall ? 0.89 : 1];
       engine.sky.lake.set(norm([tall ? min(0.138, 0.348 * ratio * field) : 0.414 * ratio * field, (horizon - moon) * field, 1]));
       return [
         { at: [".hero", 0.5], ...start },
@@ -74,7 +75,7 @@ export function lake({ engine }: Kit): Scene {
       engine.solids = engine.solids.filter((f) => f !== pier.draw && f !== pass.draw);
       engine.blends = engine.blends.filter((f) => f !== water.draw && f !== drawMist && f !== pier.gleam);
     },
-    ready: () => water.ready() && pier.ready() && pass.ready(),
+    ready: () => engine.sky.aurora.ready() && water.ready() && pier.ready() && pass.ready(),
     camera({ view, pointer, through, still, ratio }) {
       const k = still ? 0 : (1 - through([".hero", 0.5], [".hero", 0.83])) * min(1, ratio);
       const step: V3 = [-pointer[0] * 0.14 * k, pointer[1] * 0.06 * k, 0];

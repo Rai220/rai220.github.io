@@ -6,8 +6,8 @@ import { clamp, damp, hypot, max, min, mix, sub, type V3 } from "./math";
 import { blend, N, type Light } from "./mood";
 import type { MoodName } from "./moods";
 import { Pace } from "./pace";
-import { DECK } from "./places";
-import { drop, settle, spare, waiting, wake as spareTime, type Job } from "./idle";
+import { DECK, LAKE } from "./places";
+import { drop, pause, settle, spare, waiting, wake as spareTime, type Job } from "./idle";
 import { Rail, type Anchor } from "./rail";
 import { Robot } from "./robot";
 import { route } from "./route";
@@ -27,7 +27,10 @@ const prepare = <T>(what: string) =>
       resolve(data);
       w.terminate();
     };
-    w.onerror = (e) => reject(Error(e.message || "Terrain worker failed"));
+    w.onerror = (e) => {
+      w.terminate();
+      reject(Error(e.message || "Terrain worker failed"));
+    };
     w.postMessage(what);
   });
 
@@ -88,7 +91,8 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     still = matchMedia("(prefers-reduced-motion: reduce)"),
     engine = new Engine(canvas, gl),
     robot = new Robot(engine.cast, close, far);
-  const english = document.documentElement.lang === "en",
+  const root = document.documentElement,
+    english = root.lang === "en",
     scene = route({ engine, english }),
     rail = new Rail(() => scene.knots(ratio));
 
@@ -112,9 +116,11 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   let dots = devicePixelRatio,
     wide = innerWidth,
     /** The page has changed its shape. A new size empties the canvas, so it waits for the next picture. */
-    stale = false;
+    stale = false,
+    closeup = false;
   const reshape = () => {
     stale = true;
+    request();
   };
   function layout() {
     stale = false;
@@ -125,17 +131,19 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     // The canvas keeps its size while a phone's address bar slides away, so it sets the framing.
     ratio = canvas.clientWidth / canvas.clientHeight;
     boxes.clear();
-    // Small viewports already have few pixels. Preserve the edges of the type
-    // on the summit even when the rest of the journey needs less detail.
-    const floor = atEnd ? 1 : min(0.86, 390 / canvas.clientWidth);
+    resolution();
+    rail.measure(locate);
+  }
+  // Sharpness can change while the page is moving. Only a real layout
+  // change needs to measure all the text and rebuild the camera path.
+  function resolution() {
+    const floor = closeup ? 1 : min(0.86, 390 / canvas.clientWidth);
     const k = fixed || max(pace.sharp, min(floor, finest()));
     engine.resize(max(1, Math.round(canvas.clientWidth * k)), max(1, Math.round(canvas.clientHeight * k)));
     engine.quality = clamp((k - 0.45) / (phone ? 0.85 : 0.6));
     engine.land.reach = mix(4.6, 7, engine.quality);
     scene.layout(ratio);
-    rail.measure(locate);
   }
-  let atEnd = false;
   addEventListener("resize", reshape);
   new ResizeObserver(reshape).observe(document.body);
 
@@ -145,7 +153,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   addEventListener(
     "pointermove",
     (e) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || still.matches || paused) return;
       aim[0] = (e.clientX / innerWidth) * 2 - 1;
       aim[1] = 1 - (e.clientY / height) * 2;
       quiet = 0;
@@ -199,15 +207,21 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   let scrollStep = 0, directed: number | null = null, flight: number | undefined, lastView: View;
   function frame(dt: number, rehearse = false, whole = false) {
     const position = directed ?? scrollY;
-    if (atEnd !== (position < height * 0.3 || position > locate(["#contact", 0.27]))) {
-      atEnd = !atEnd;
-      stale = true;
-    }
     if (stale) layout();
+    // Keep the scarf, the aurora and the summit lettering sharp in the two still compositions.
+    const near = position < height * .3 || position > locate(["#contact", .27]);
+    if (closeup !== near) {
+      closeup = near;
+      resolution();
+    }
     const target = position,
       gap = Math.abs(target - s) / height;
-    const cut = first || still.matches || frozen || directed !== null;
-    s = cut ? target : damp(s, target, gap > 2.5 ? 6 : 9, max(dt, scrollStep));
+    const cut = first || still.matches || frozen || directed !== null || gap > 4.2;
+    // With a native smooth scroll the browser is already flying down the page.
+    // Keep the lens close to the words. A jump beyond the cloud skips hidden
+    // intermediate scenes and their first-use work entirely.
+    s = cut ? target : damp(s, target, 9 + gap * 6, max(dt, scrollStep));
+    if (Math.abs(target - s) < 0.25) s = target;
     pointer[0] = damp(pointer[0], aim[0], 3, dt);
     pointer[1] = damp(pointer[1], aim[1], 3, dt);
     const f = rail.at(s);
@@ -217,10 +231,6 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       light = blend(MOODS[i], MOODS[i + 1], mood - i, light);
       engine.setLight(light);
     }
-    if (!rehearse) {
-      engine.land.shade(light!.sun, 0.05, fresh ? f.view.eye : was, fresh || whole);
-      fresh = false;
-    }
     engine.sea[2] = f.sea;
     const upright = isTall(ratio);
     engine.veil = [f.veil, upright ? 0.62 : 0.66, upright ? 1 : 0, f.corner];
@@ -229,9 +239,9 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     engine.whiteout = max(f.white, dash);
     engine.deck = engine.whiteout > f.white ? -5000 : DECK;
     // On white only dark words can be read, whatever place they belong to.
-    document.documentElement.classList.toggle("white", engine.whiteout > 0.4);
+    if (!rehearse) root.classList.toggle("white", engine.whiteout > 0.4);
     const now: Now = {
-      time, flight, dt, view: f.view, pointer, aim, ratio, robot, engine, sound: listening ? heard : undefined, still: still.matches,
+      time, flight, dt, view: f.view, pointer, aim, ratio, robot, engine, sound: listening && !rehearse ? heard : undefined, still: still.matches,
       through: (a, b) => {
         const from = locate(a);
         return clamp((s - from) / (locate(b) - from || 1));
@@ -269,6 +279,10 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     const eye = now.view.eye;
     eye[1] = max(eye[1], engine.land.height(eye[0], eye[2]) + 0.6);
     if (rehearse) return;
+    if (engine.showLand) {
+      engine.land.shade(light!.sun, 0.05, eye, fresh || whole);
+      fresh = false;
+    }
     if (directed !== null) engine.veil[0] = 0;
     lastView = now.view;
     // The lake is as dark as the camp but calmer: the score counts it as one place more. Air rushes past a flying camera.
@@ -312,7 +326,10 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     // Things are still being made in spare moments, and some of them belong into this picture.
     if (waiting() !== left && now - drawn > 500) due = true;
     if (!way && !due && !stale && !(loose && now - glided > 100)) return;
-    arrange(60);
+    // A texture arriving while the reader stands still only needs a redraw.
+    // Rehearsing the same pose again would also move the cloth at every load.
+    if (loose || way || stale) arrange(60);
+    else frame(1 / 30);
     due = loose = false;
     left = waiting();
     drawn = now;
@@ -342,36 +359,69 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     } else quiet += passed;
     // Left alone for a while, the world idles at half the frame rate to save the battery.
     if (quiet > 15 && passed < 0.03 && !stale) return;
-    if (last && quiet < 15 && !fixed && passed < 0.25 && pace.frame(passed)) stale = true;
+    if (last && quiet < 15 && !fixed && pace.frame(min(passed, 0.25)) && !stale) resolution();
     last = now;
     time += dt;
     frame(dt);
   }
 
   // Without the world the page is a page like any other.
-  let broken: unknown;
+  let broken: unknown, paused = false, later = 0, patience = 0, resume: (() => void) | undefined;
+  const changes = new MutationObserver(visibility);
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(later);
+    clearTimeout(patience);
+    raf = later = patience = 0;
+  };
   const fail = (why: unknown, again = false) => {
     if (broken) return;
     broken = why;
-    cancelAnimationFrame(raf);
+    stop();
+    changes.disconnect();
+    resume?.();
     drop();
     listening = false;
     heard?.play(false);
     gone(why, again);
   };
+  function request() {
+    if (ready && !raf && !paused && !broken) raf = requestAnimationFrame(tick);
+  }
   const tick = (now: number) => {
-    raf = requestAnimationFrame(tick);
+    raf = 0;
+    if (paused || broken) return;
     try {
       turn(now);
+      if (frozen) return;
+      if (!still.matches) return request();
+      // At rest there is no animation loop. Wake once after the last scroll
+      // event, and occasionally while the remaining textures are prepared.
+      clearTimeout(later);
+      if (loose || left || waiting()) later = window.setTimeout(request, loose ? 120 : 520);
     } catch (why) {
       fail(why);
     }
   };
-  const wake = () => {
-    cancelAnimationFrame(raf);
+  function visibility() {
+    const hold = document.hidden || root.classList.contains("intermission");
+    if (paused === hold || broken) return;
+    paused = hold;
+    if (hold) {
+      stop();
+      pause();
+      return;
+    }
+    if (!ready) {
+      allowLoad();
+      return resume?.();
+    }
+    // A map link may have moved the page while the world was covered.
+    first = due = true;
     last = quiet = 0;
-    if (!document.hidden && !broken) raf = requestAnimationFrame(tick);
-  };
+    spareTime();
+    request();
+  }
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     fail(Error("The WebGL context is lost"), true);
@@ -396,7 +446,16 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       fail(why);
     }
   };
-  if (!frozen) setTimeout(() => ready || fail(Error("The world takes too long")), PATIENCE * 1000);
+  changes.observe(root, { attributeFilter: ["class"] });
+  document.addEventListener("visibilitychange", visibility);
+  visibility();
+  function allowLoad() {
+    if (!frozen && !paused && !patience) patience = window.setTimeout(() => fail(Error("The world takes too long")), PATIENCE * 1000);
+  }
+  allowLoad();
+  // The opening view is known before the terrain has finished unpacking.
+  // Let the GPU compile the first shaders in parallel with the workers.
+  if (!paused && s < height) engine.ready(LAKE);
   engine.land.fill(await unpacking);
   for (const stage of scene.climb()) {
     spare(finish(stage));
@@ -409,25 +468,44 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   const paved = stone.then((tile) => {
     engine.land.pave(tile);
     due = true;
+    request();
   }, console.warn);
   if (frozen) await paved;
   if (frozen) await settle();
   // Everything compiles in parallel; draw as soon as the place the reader starts from is there.
-  const { eye } = rail.at(s).view,
-    here = scene.list.filter((l) => s >= locate(l.from) && s <= locate(l.to));
   for (;;) {
+    if (paused && !broken) {
+      await new Promise<void>((done) => (resume = done));
+      resume = undefined;
+    }
     if (broken) throw broken;
-    if (engine.ready(eye[1] > DECK ? null : eye) && here.map(check).every(Boolean)) break;
+    if (stale) layout();
+    s = max(0, scrollY);
+    const { eye } = rail.at(s).view,
+      here = scene.list.filter((l) => s >= locate(l.from) && s <= locate(l.to));
+    if ([engine.ready(eye[1] > DECK ? null : eye), ...here.map(check)].every(Boolean)) break;
     await new Promise((next) => setTimeout(next, 20));
   }
-  cancelAnimationFrame(raf);
+  stop();
   pace.idle(idle);
-  if (still.matches) arrange(60);
-  else if (s === 0) arrange(45); // Match the lake poster, including the wind in the scarf.
+  if (still.matches) {
+    arrange(60);
+    loose = false;
+    seenAt = scrollY;
+    left = waiting();
+    drawn = performance.now();
+  } else if (s === 0) arrange(45); // Match the lake poster, including the wind in the scarf.
   else frame(1 / 60);
   ready = true;
-  document.addEventListener("visibilitychange", wake);
-  wake();
+  addEventListener("scroll", request, { passive: true });
+  still.addEventListener("change", () => {
+    pointer.fill(0);
+    aim.fill(0);
+    first = due = loose = true;
+    last = quiet = 0;
+    request();
+  });
+  request();
   spareTime();
   // Anything the page asks for is worth a fresh picture, even in a world at rest.
   const stir =
@@ -436,6 +514,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       due = true;
       quiet = 0;
       run(...args);
+      request();
     };
   const { api } = scene;
   return {
@@ -446,6 +525,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     film(slide) {
       due = true;
       api.film(slide);
+      request();
     },
     tent: stir(api.tent),
     poke: stir(api.poke),
@@ -458,6 +538,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       directed = position;
       due = true;
       quiet = 0;
+      request();
     },
     photo() {
       // The browser discards the buffer after compositing. Redraw the exact pose,
@@ -466,6 +547,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
       stale = true;
       engine.render(lastView, time);
+      request();
       return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.94));
     },
     sound,
