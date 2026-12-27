@@ -8,10 +8,10 @@ import { monument } from "./scenes/monument";
 import { summit } from "./scenes/summit";
 import { valley } from "./scenes/valley";
 
-/** The way down, from the first screen to the last. */
+/** From the waterline to the crag above the clouds. */
 export function route(kit: Kit) {
   kit.engine.showLetters = false;
-  const list: Scene[] = [summit(kit)],
+  const list: Scene[] = [],
     /** What the page has set for good. Places that are built later have to hear it too. */
     set: Partial<{ [K in keyof Api]: Parameters<Api[K]> }> = {},
     tell =
@@ -31,9 +31,9 @@ export function route(kit: Kit) {
   return {
     list,
     api,
-    /** The summit stands above the clouds. Everything else needs the land to be there. */
-    *descend() {
-      for (const make of [valley, flat, dunes, monument, cinema, camp, lake]) {
+    /** Prepare the distant screen and camp before drawing the pier and its reflection. */
+    *climb() {
+      for (const make of [monument, cinema, camp, lake, dunes, flat, valley, summit]) {
         const place = make(kit);
         if (set.experiment) place.api?.experiment?.(...set.experiment);
         if (set.film) place.api?.film?.(...set.film);

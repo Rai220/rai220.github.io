@@ -1,6 +1,6 @@
 # Portfolio design
 
-The page is one journey through one day. Keep the order of places and light: summit at dawn, valley in the morning, salt flat at noon, dunes at golden hour, mosaic at dusk, cinema in the blue hour, camp and lake at night. The sun rises ahead, passes on the right and sets behind.
+The portfolio follows the climb from a moonlit pier to the summit at sunrise. The route starts at the lake and passes the base camp, cinema, mosaic, dunes, salt flat and valley trail before reaching the crag. Show Cubic, the Python SDK and GigaChat 4 in chronological order on the trail. Keep the tour, the altitude profile, the navigation and the still views in the same order.
 
 One wanderer, one accent. The orange scarf, the primary button and the correct answer on the salt flat share the same colour. Do not spend it elsewhere.
 

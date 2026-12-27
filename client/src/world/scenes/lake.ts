@@ -1,65 +1,23 @@
-import type { Bank, Puff } from "../clouds";
+import type { Puff } from "../clouds";
+import type { Lamp } from "../engine";
 import { F } from "../glsl";
-import { add, clamp, mix, PI, random, smooth, type V3 } from "../math";
-import { isTall, lens, stage, type Kit, type Scene } from "../scene";
+import { add, clamp, damp, max, min, norm, PI, random, sin, smooth, type V3 } from "../math";
+import { Pier } from "../pier";
+import { Pass } from "../pass";
+import { fold, isTall, lens, stage, type Kit, type Scene } from "../scene";
 import { Water } from "../water";
 
-/** Where the journey ends: a boat's length above the water, looking back at the way down. */
-const EYE: V3 = [56, 2.4, -1628],
-  EYE_TALL: V3 = [39.5, 2.6, -1640];
-
-/** One row of the name as it stands over the pass, in metres. */
-interface Row {
-  z: number;
-  x: number;
-  foot: number;
-  width: number;
-}
-const WIDE: Row[] = [
-    // Clear of the monument, which stands out against the pass on the right.
-    { z: -300, x: 48, foot: 219, width: 350 },
-    { z: -430, x: 48, foot: 158, width: 329 },
-  ],
-  TALL: Row[] = [
-    { z: -300, x: 64, foot: 232, width: 205 },
-    { z: -430, x: 64, foot: 158, width: 192 },
-  ];
-
-/** The minimum. Still water, stars, and the whole way down reflected in it. */
+/** Before dawn, on the last board of a landing across the water from camp. */
 export function lake({ engine }: Kit): Scene {
   const water = new Water(engine),
-    { letters } = engine;
-  let active = false,
-    low = false, // no room for the name between the words and the shore
-    rows = WIDE,
-    up = 0,
-    now = 0;
-  // The summit sets the letters up again when it begins. While we look back at them they face the other way.
-  const turn = () =>
-    rows.forEach((r, i) => {
-      const unit = r.width / letters.widths[i];
-      // Until the camera has drifted out the name lies hidden in the cloud.
-      letters.row.set([r.x, r.foot - (1 - up) * (150 - 40 * i), r.z, unit], i * 4);
-      letters.size.set([unit * 1.38, unit * 0.6, -1, 3.4], i * 4);
-    });
+    pier = new Pier(engine),
+    pass = new Pass(engine),
+    { meteors } = engine.sky,
+    lantern: Lamp = { at: [0, 0, 0], radius: 0.68, color: [5, 2.7, 1.1] };
+  let active = false, calm = false, now = 0, greeted = false, hailed = -20, wave = 0,
+    splash: number | null = null, haze = 1;
 
-  // Cloud lies in the pass and hides what the letters stand on.
-  const bank = (list: Row[]): Bank => {
-    const rnd = random(1907), puffs: Puff[] = [], pick = (...a: number[]) => a[(rnd() * a.length) | 0],
-      half = list[1].width / 2 + 90,
-      line = (z: number, y: number, w: number, n: number, kinds: number[], alpha = 1) => {
-        for (let i = 0; i < n; i++) {
-          const width = w * (0.75 + 0.6 * rnd());
-          puffs.push({ at: [22 - half + ((i + rnd()) * 2 * half) / n, y + (rnd() - 0.5) * 9 - width * 0.14, z + (rnd() - 0.5) * 16], width, height: width * (0.4 + 0.12 * rnd()), kind: pick(...kinds), drift: 0.12 + 0.1 * rnd(), flip: rnd() < 0.5, alpha });
-        }
-      };
-    for (let k = 0; k < 4; k++) line(mix(-312, -412, k / 3), mix(list[0].foot - 9, list[1].foot - 2, k / 3), 118, 9, [3, 2, 0, 5], 0.85);
-    line(-440, list[1].foot - 16, 104, 10, [2, 3, 5], 0.85);
-    line(-456, list[1].foot - 30, 130, 8, [2, 3, 0]);
-    return engine.clouds.bank(puffs);
-  };
-  const around = { wide: bank(WIDE), tall: bank(TALL) };
-  // A breath of mist on the water, drawn after it.
+  // A breath of mist on the far shore.
   const mist = (() => {
     const rnd = random(63), puffs: Puff[] = [];
     for (let i = 0; i < 17; i++) {
@@ -68,90 +26,116 @@ export function lake({ engine }: Kit): Scene {
     }
     return engine.clouds.bank(puffs);
   })();
-  let haze = 0;
   const drawMist = () => engine.clouds.draw(mist, [engine.frame[F.cam], engine.frame[F.cam + 1], engine.frame[F.cam + 2]], haze);
 
-  const { meteors } = engine.sky;
-  let splash: number | null = null,
-    arrived = false;
   return {
-    from: ["#services", 0],
-    to: ["#contact", 2],
-    layout(ratio) {
-      rows = isTall(ratio) ? TALL : WIDE;
-      low = stage() < 480;
-    },
+    from: ["body", -1],
+    to: ["#services", 1],
     knots(ratio) {
-      const tall = isTall(ratio),
-        eye = tall ? EYE_TALL : EYE,
-        fov = tall ? 45 : lens(45, ratio),
-        // The name stands right under the last line of text, wherever that ends in this window.
-        text = document.querySelector("#contact .copy")!.getBoundingClientRect().bottom + scrollY - (document.documentElement.scrollHeight - innerHeight),
-        high = stage(),
-        top = (tall ? 0.102 : 0.096) / Math.tan((fov * PI) / 360),
-        shift: [number, number] = [0, 1 - 2 * clamp(text / high + 0.045 + top, tall ? 0.66 : 0.71, 0.8)];
+      // Work upwards from the intro to the boots, then leave a little sky between
+      // the peak and the name. On phones the address bar covers part of the lake.
+      const tall = isTall(ratio), visible = fold(), high = stage(),
+        heading = document.querySelector<HTMLElement>(".hero h1")!,
+        title = (heading.offsetTop + heading.offsetHeight) / high,
+        text = document.querySelector<HTMLElement>(".intro")!.offsetTop / high,
+        foot = tall ? clamp(text - 0.032 * visible, 0.53 * visible, 0.65 * visible) : 0.824 * visible,
+        height = tall ? clamp(foot - title - 0.07 * visible, 0.21 * visible, 0.33 * visible) : 0.405 * visible,
+        horizon = foot - height * 0.383,
+        field = max(2 * Math.tan(lens(45, ratio) * PI / 360), 0.235 / max(0.16, horizon - title - 0.013 * visible)),
+        fov = 360 * Math.atan(field / 2) / PI,
+        metres = 1.96 / height,
+        eye: V3 = tall ? [34, 1.07, -1634] : [39, 1.07, -1628],
+        shift: [number, number] = [0, 1 - 2 * horizon],
+        start = { eye, shift, fov, yaw: 180, pitch: 0, mood: 5, veil: tall ? -0.78 : -0.38, corner: tall ? 0 : 1, rest: true };
+      pier.at = add(eye, [-(tall ? 0.14 : 0.229) * ratio * metres, -0.75, metres / field]);
+      const moon = tall ? title + 0.036 * visible : 0.153 * visible;
+      engine.sky.lake.set(norm([tall ? min(0.138, 0.348 * ratio * field) : 0.414 * ratio * field, (horizon - moon) * field, 1]));
       return [
-        tall
-          ? { at: ["#contact", 0.02], eye: [39.5, 2.4, -1603], yaw: 182, pitch: 0, fov: 46, shift: [0, -0.16], mood: 5, veil: -0.1 }
-          : { at: ["#contact", 0.02], eye: [46, 2.2, -1597], yaw: 181, pitch: 0, fov: lens(42, ratio), shift: [0.1, -0.2], mood: 5, veil: -0.1 },
-        { at: ["#contact", 0.48], eye, yaw: 180, pitch: 0, fov, shift, mood: 5, rest: true },
-        { at: ["#contact", 1], eye, yaw: 180, pitch: 0, fov, shift, mood: 5, rest: true },
+        { at: [".hero", 0.5], ...start },
+        { at: [".hero", 0.63], ...start },
+        // Lift past his shoulder, over the end of the landing and down to the reflection.
+        { at: [".hero", 0.79], eye: add(eye, [0.65, 1.15, 3]), yaw: 180, pitch: -4, fov, shift: [0, -0.2], mood: 5 },
+        { at: [".hero", 0.95], eye: add(eye, [1.58, 2, 9]), yaw: 180, pitch: -7, fov, shift: [0, -0.13], mood: 5 },
+        { at: [".hero", 1.45], eye: tall ? [39.5, 2.4, -1603] : [46, 2.2, -1597], yaw: 181, pitch: 0, fov: lens(42, ratio), shift: [0.1, -0.2], mood: 5, veil: -0.1 },
       ];
     },
     enter() {
       active = true;
       engine.before.push(water.mirror);
-      engine.blends.unshift(water.draw, drawMist);
+      engine.solids.push(pier.draw, pass.draw);
+      engine.blends.unshift(water.draw, drawMist, pier.gleam);
     },
     leave() {
-      active = arrived = false;
+      active = false;
+      engine.sky.lake[3] = 0;
       meteors.clear();
-      engine.showLetters = false;
-      engine.banks = [];
+      if (engine.lamps[1] === lantern) engine.lamps[1] = null;
       engine.before = engine.before.filter((f) => f !== water.mirror);
-      engine.blends = engine.blends.filter((f) => f !== water.draw && f !== drawMist);
+      engine.solids = engine.solids.filter((f) => f !== pier.draw && f !== pass.draw);
+      engine.blends = engine.blends.filter((f) => f !== water.draw && f !== drawMist && f !== pier.gleam);
     },
-    ready: water.ready,
-    // A step to the side with the pointer: the shore moves against the mountains, and one feels the distance.
-    camera({ view, pointer, through, still }) {
-      const k = still ? 0 : through(["#contact", 0.05], ["#contact", 0.45]);
-      const step: V3 = [-pointer[0] * 0.9 * k, pointer[1] * 0.25 * k, 0];
+    ready: () => water.ready() && pier.ready() && pass.ready(),
+    camera({ view, pointer, through, still, ratio }) {
+      const k = still ? 0 : (1 - through([".hero", 0.5], [".hero", 0.83])) * min(1, ratio);
+      const step: V3 = [-pointer[0] * 0.14 * k, pointer[1] * 0.06 * k, 0];
       view.eye = add(view.eye, step);
       view.at = add(view.at, step);
       return view;
     },
-    update({ through, time, sound, still, ratio }) {
+    update({ through, time, sound, still, ratio, dt, robot, view, pointer }) {
       now = time;
       if (splash !== null) sound?.drop(0.8, splash);
       splash = null;
-      // Once the camera is out over the water a small shower passes above the moon.
-      // Wait for the new view before tracing a ray through the clear part of the sky.
-      const atLake = through(["#contact", 0], ["#contact", 0.48]);
-      if (arrived && (atLake < 0.1 || still)) {
-        arrived = false;
-        meteors.clear();
-      } else if (!still && !arrived && atLake === 1 && engine.frame[F.cam + 2] < EYE[2] + 1) {
-        arrived = true;
-        const ray = isTall(ratio) ? engine.ray(-0.5, 0.94) : engine.ray(-0.71, 0.76);
-        meteors.fall(ray, time + 0.4, ratio);
+      if (still && !calm) meteors.clear();
+      calm = still;
+      haze = 1 - smooth(0, 1, through([".hero", 1.12], ["#about", 0.05]));
+      engine.sky.lake[3] = haze;
+      if (through([".hero", 1.45], [".hero", 1.46]) > 0) {
+        pier.visible = false;
+        if (engine.lamps[1] === lantern) engine.lamps[1] = null;
+        return;
       }
-      // First cloud gathers in the pass, then the name rises out of it.
-      // The last thing to happen: by then the words have passed.
-      // In low windows they never do, and the name stays in the cloud.
-      up = low ? 0 : smooth(0, 1, through(["#contact", 0.44], ["#contact", 0.72]));
-      turn();
-      haze = smooth(0, 1, through(["#contact", 0], ["#contact", 0.4]));
-      engine.rise = 1;
-      engine.showLetters = up > 0.01;
-      engine.banks = [{ bank: rows === TALL ? around.tall : around.wide, opacity: 0.9 * smooth(0, 1, through(["#services", 0.95], ["#contact", 0.2])) }];
+
+      const tall = isTall(ratio), root = pier.at;
+      pier.visible = true;
+      if (tall) engine.veil[1] = 0.43;
+      if (!greeted && !still && through([".hero", 0.63], [".hero", 0.8]) === 0) {
+        greeted = true;
+        hailed = now + 1.6;
+        meteors.fall(tall ? [-0.095, 0.196, 1] : [0.086 * ratio, 0.211, 1], now + 1, ratio);
+      }
+      const age = time - hailed,
+        meets = age >= 0 && age < 3.4 && !still,
+        staff = add(root, [-0.54, 0, 0.08]),
+        gaze = add(root, [6 + pointer[0] * 4, 6 + sin(time * 0.4) + pointer[1] * 3, 25]),
+        yaw = -PI + 0.36,
+        foot = (side: number) => ({ at: add(root, [-side * 0.21, 0.085, -side * 0.03]), yaw, pitch: 0, down: 1 });
+      wave = still ? 0 : damp(wave, age > 0.48 && age < 2.83 ? 1 : 0, 6, dt);
+      robot.shown = true;
+      robot.distant = false;
+      robot.model.byFire = 0;
+      robot.solve({
+        root, yaw: yaw - 0.28 * wave, feet: [foot(-1), foot(1)], hips: 0.951,
+        lean: 0.044, sway: 0.022 + 0.005 * sin(time * 0.91),
+        hands: [null, add(staff, [-0.015, 1.16, 0.03])], staff,
+        look: meets ? view.eye : gaze, wave, scarf: tall ? 0.62 : 1,
+      }, [3.4 + 0.4 * sin(time * 0.56), 0.24 + 0.25 * sin(time * 0.85 + 1), -1], time, dt);
+      lantern.at = robot.lamp;
+      engine.lamps[1] = lantern;
     },
     api: {
-      /** A falling star over the pass, a pebble where the picture meets the water. */
       poke(x, y) {
         if (!active) return;
+        if (pier.visible && !calm) {
+          const [u, v, d] = engine.project(pier.at), [, h] = engine.project(add(pier.at, [0, 2, 0]));
+          if (d > 0 && y > v && y < h && Math.abs(x - u) * engine.width < (h - v) * engine.height * 0.33) {
+            if (now - hailed > 2.5 || now < hailed) hailed = now;
+            return;
+          }
+        }
         const [ex, ey, ez] = engine.ray(x, y),
           eye = [engine.frame[F.cam], engine.frame[F.cam + 1], engine.frame[F.cam + 2]];
-        if (arrived && ey > 0.12 && ez > 0.1) meteors.fall([ex, ey, ez], now, engine.width / engine.height);
+        if (!calm && ey > 0.12 && ez > 0.1) meteors.fall([ex, ey, ez], now, engine.width / engine.height);
         if (ey > -0.01) return;
         const far = -eye[1] / ey;
         for (let d = 1; d < far; d += 1 + d * 0.03) if (engine.land.height(eye[0] + ex * d, eye[2] + ez * d) > eye[1] + ey * d) return;

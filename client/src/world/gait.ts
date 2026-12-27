@@ -118,6 +118,7 @@ export class Walker {
   /** 1 down the track, -1 back up: how he stands, and how he would like to. */
   private facing: 1 | -1 = 1;
   private want: 1 | -1 = 1;
+  private onward: 1 | -1 = 1;
   private staff: { at: V3; from: V3; to: V3; t: number; time: number } = { at: [0, 0, 0], from: [0, 0, 0], to: [0, 0, 0], t: 1, time: 1 };
   private hip = new Spring(0, 20, 0.9);
   private sway = new Spring(0, 13, 0.85);
@@ -161,7 +162,7 @@ export class Walker {
 
   /** Puts him down at once, standing. */
   place(s: number, facing: 1 | -1 = 1) {
-    this.facing = this.want = facing;
+    this.facing = this.want = this.onward = facing;
     this.move = null;
     this.s = this.along = s;
     this.boots = [this.plant(0, s, 0.05), this.plant(1, s, -0.03)];
@@ -208,9 +209,9 @@ export class Walker {
       gap = goal - here,
       moving = hypot(...this.speed) > 0.12,
       split = abs(a.s - b.s);
-    // Which way to go. A short way back is not worth turning round for; after a rest he faces the valley again.
+    // A short way back is not worth turning round for. At rest he faces the trail ahead again.
     if (turn === null && gap * this.want < -1.1) this.want = this.want > 0 ? -1 : 1;
-    else if (turn === null && gap > -0.42 && this.rest > 1.1) this.want = 1;
+    else if (turn === null && gap * this.onward > -0.42 && this.rest > 1.1) this.want = this.onward;
     const want = this.want,
       yaw = turn ?? this.course(here, want),
       off = turnTo(this.heading, yaw),
@@ -391,7 +392,8 @@ export class Walker {
     }
 
     // Trunk: leans into the walk and into every push, twists against the hips.
-    const bend = this.lean.to(0.035 + 0.055 * go, dt) + this.trunk.to(0, dt, surge * 0.9) + 0.012 * cos(TAU * (u - 0.12)) * go,
+    const incline = clamp(this.boots[stand].pitch, -0.2, 0.25),
+      bend = this.lean.to(0.035 + (0.055 + incline * 0.38) * go, dt) + this.trunk.to(0, dt, surge * 0.9) + 0.012 * cos(TAU * (u - 0.12)) * go,
       at: V3 = [c[0] + r[0] * sway, y, c[1] + r[2] * sway],
       staff = this.staff,
       w = staff.t;

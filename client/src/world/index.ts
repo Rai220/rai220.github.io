@@ -66,7 +66,7 @@ const breathe = () => new Promise<void>((done) => setTimeout(done));
 
 /** Builds the world. `gone` hears why there will be none, or none any more, and whether it may come back. */
 export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, gone: (why: unknown, again: boolean) => void): Promise<World> {
-  // The first screen does without the land, so nobody has to wait until a worker has unpacked it.
+  // The lake reflects the terrain. Unpack it in parallel with modelling the climber.
   const stone = prepare<Uint8Array>("stone"),
     unpacking = prepare<Field>(new URL(terrainUrl, location.href).href);
   // While there is nothing to draw yet, the screen shows how fast it can be.
@@ -96,7 +96,6 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   const boxes = new Map<string, [number, number]>();
   let height = stage(),
     ratio = 1,
-    landed = false,
     ready = false;
   const locate = ([id, f]: Anchor) => {
     let box = boxes.get(id);
@@ -128,7 +127,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     boxes.clear();
     // Small viewports already have few pixels. Preserve the edges of the type
     // on the summit even when the rest of the journey needs less detail.
-    const floor = onSummit ? 1 : min(0.86, 390 / canvas.clientWidth);
+    const floor = atEnd ? 1 : min(0.86, 390 / canvas.clientWidth);
     const k = fixed || max(pace.sharp, min(floor, finest()));
     engine.resize(max(1, Math.round(canvas.clientWidth * k)), max(1, Math.round(canvas.clientHeight * k)));
     engine.quality = clamp((k - 0.45) / (phone ? 0.85 : 0.6));
@@ -136,10 +135,9 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     scene.layout(ratio);
     rail.measure(locate);
   }
-  let onSummit = scrollY < height * 0.3;
+  let atEnd = false;
   addEventListener("resize", reshape);
   new ResizeObserver(reshape).observe(document.body);
-  layout();
 
   const pointer: [number, number] = [0, 0],
     aim: [number, number] = [0, 0];
@@ -201,13 +199,12 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
   let scrollStep = 0, directed: number | null = null, flight: number | undefined, lastView: View;
   function frame(dt: number, rehearse = false, whole = false) {
     const position = directed ?? scrollY;
-    if (onSummit !== (position < height * 0.3)) {
-      onSummit = !onSummit;
+    if (atEnd !== (position < height * 0.3 || position > locate(["#contact", 0.27]))) {
+      atEnd = !atEnd;
       stale = true;
     }
     if (stale) layout();
-    // Until the land is there the way ends in the clouds.
-    const target = landed ? position : min(position, locate(scene.list[0].to)),
+    const target = position,
       gap = Math.abs(target - s) / height;
     const cut = first || still.matches || frozen || directed !== null;
     s = cut ? target : damp(s, target, gap > 2.5 ? 6 : 9, max(dt, scrollStep));
@@ -220,7 +217,7 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       light = blend(MOODS[i], MOODS[i + 1], mood - i, light);
       engine.setLight(light);
     }
-    if (!rehearse && landed) {
+    if (!rehearse) {
       engine.land.shade(light!.sun, 0.05, fresh ? f.view.eye : was, fresh || whole);
       fresh = false;
     }
@@ -262,18 +259,20 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       const [x, y] = now.view.shift;
       now.view.shift = upright ? [x, min(y * 0.75, 0.29)] : [x * 0.48, y];
     }
-    for (const stage of active) {
+    // Use the same order on the return journey, including the two lamps shared by camp and lake.
+    for (const stage of scene.list) {
+      if (!active.has(stage)) continue;
       check(stage);
       stage.update(now);
     }
     // Keep the lens out of the ground whatever the path does.
     const eye = now.view.eye;
-    if (landed) eye[1] = max(eye[1], engine.land.height(eye[0], eye[2]) + 0.6);
+    eye[1] = max(eye[1], engine.land.height(eye[0], eye[2]) + 0.6);
     if (rehearse) return;
     if (directed !== null) engine.veil[0] = 0;
     lastView = now.view;
     // The lake is as dark as the camp but calmer: the score counts it as one place more. Air rushes past a flying camera.
-    now.sound?.follow(f.mood + now.through(["#services", 0.85], ["#contact", 0.45]), hypot(...sub(eye, was)) / dt / 90);
+    now.sound?.follow(f.mood + 1 - now.through([".hero", 0.85], ["#about", 0.15]), hypot(...sub(eye, was)) / dt / 90);
     was = eye;
     engine.cast.upload();
     engine.before.forEach((draw) => draw(now.view, time));
@@ -397,23 +396,15 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
       fail(why);
     }
   };
-  spare(finish(scene.list[0]));
-  // The rest of the way is built as soon as there is ground to build on, one place after another.
-  const landing = unpacking.then(async (data) => {
-    if (broken) return;
-    engine.land.fill(data);
-    for (const stage of scene.descend()) {
-      spare(finish(stage));
-      if (!frozen) await breathe();
-      if (broken) return;
-    }
-    landed = true;
-    layout();
-    due = true;
-  });
-  if (!frozen) setTimeout(() => (landed && ready) || fail(Error("The world takes too long")), PATIENCE * 1000);
-  if (frozen || scrollY > locate(scene.list[0].to)) await landing;
-  else landing.catch(fail);
+  if (!frozen) setTimeout(() => ready || fail(Error("The world takes too long")), PATIENCE * 1000);
+  engine.land.fill(await unpacking);
+  for (const stage of scene.climb()) {
+    spare(finish(stage));
+    if (!frozen) await breathe();
+    if (broken) throw broken;
+  }
+  layout();
+  s = Math.max(0, scrollY);
   // Broken stone for the ground: worth having, not worth waiting for.
   const paved = stone.then((tile) => {
     engine.land.pave(tile);
@@ -426,15 +417,13 @@ export async function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContex
     here = scene.list.filter((l) => s >= locate(l.from) && s <= locate(l.to));
   for (;;) {
     if (broken) throw broken;
-    // The summit is asked wherever he starts: if it cannot be built, that is better known now.
-    check(scene.list[0]);
     if (engine.ready(eye[1] > DECK ? null : eye) && here.map(check).every(Boolean)) break;
     await new Promise((next) => setTimeout(next, 20));
   }
   cancelAnimationFrame(raf);
   pace.idle(idle);
   if (still.matches) arrange(60);
-  else if (s === 0) arrange(45); // Match the summit poster, including the wind in the scarf.
+  else if (s === 0) arrange(45); // Match the lake poster, including the wind in the scarf.
   else frame(1 / 60);
   ready = true;
   document.addEventListener("visibilitychange", wake);

@@ -7,7 +7,7 @@ import { add, apply, atan2, clamp, cos, damp, exp, hypot, mat4, max, mix, mix3, 
 import { before, CINEMA, SHOW } from "../places";
 import type { Anchor } from "../rail";
 import { BUILD } from "../robot";
-import { host, isTall, lens, look, TO_CAMP, TO_FILM, type Kit, type Now, type Scene } from "../scene";
+import { crossing, host, isTall, lens, look, TO_FILM, TO_WALL, type Kit, type Now, type Scene } from "../scene";
 import { Shape } from "../shape";
 import { Strands } from "../strands";
 
@@ -26,7 +26,6 @@ const BOOTH = [-2.75, 14.2],
   DIVE = 4.4,
   WARM = rgb("#ffb866"),
   PAPER = rgb("#ffcf8f");
-const READ: Anchor = ["#best .copy", 0.06];
 
 /**
  * Blue hour. A cinema under the open sky: videos run on the cloth, posts get cards with words, as in the days before
@@ -50,7 +49,6 @@ export function cinema(kit: Kit): Scene {
     spot = (u: number, v: number, w: number): V3 => [X + side[0] * u + face[0] * w, G + v, Z + side[2] * u + face[2] * w],
     ground = (u: number, w: number) => land.height(...plan(u, w)) - G;
 
-  // It lies far down the page: the camera is there from the start, everything else is built in spare moments.
   let hall: ReturnType<typeof open> | null = null,
     wish: Slide | null = null;
   const finish = spare(
@@ -65,31 +63,34 @@ export function cinema(kit: Kit): Scene {
       return hall!;
     };
   return {
-    from: TO_FILM[0],
-    // Its lights stay on the ridge above the camp for the rest of the way.
-    to: ["#contact", 2],
+    // From the lake we already see the lights on the ridge.
+    from: ["body", -1],
+    to: TO_WALL[1],
     knots(ratio) {
       const tall = isTall(ratio),
         see = (u: number, v: number, w: number, tu: number, tv: number) => look(spot(u, v, w), spot(tu, tv, 0), 190),
-        way = (f: number): Anchor => ["#best", f];
-      const shift: [number, number] = tall ? [0, 0.6] : [0.44, 0.1],
+        climb = crossing(TO_FILM),
+        over = crossing(TO_WALL),
+        shift: [number, number] = tall ? [0, 0.6] : [0.44, 0.1],
         fov = tall ? 58 : lens(39, ratio);
       return [
-        // Backwards over the upper edge of the cloth, which drops into the picture, and down behind the last row.
-        { at: way(-0.02), ...look(spot(-3, 12.4, -12), [8, 32, -1408], 200), fov: tall ? 57 : lens(41, ratio), shift: tall ? [0, 0.42] : [0.5, -0.1], mood: 4.05, veil: -0.4 },
-        { at: way(0.04), ...look(spot(-2.6, 12.2, 0), spot(-1, 10, -30), 200), fov, shift, mood: 4.2, veil: -0.2 },
-        { at: way(0.085), ...see(-2, 6, 10, 0, 4.4), fov, shift, mood: 4.32, veil: -0.2 },
-        { at: way(0.12), ...see(-1.6, 2.35, 18.4, 0, 4.4), fov, shift, mood: 4.4, veil: -0.4 },
+        // Crest the dune and come to rest behind the audience.
+        { at: climb(0.65), ...see(-1.5, 3, 47, 0, 4.6), fov: tall ? 55 : lens(42, ratio), shift: tall ? [0, 0.36] : [0.22, 0.05], mood: 4.64, veil: -0.35 },
         ...(tall
           ? [
-              { at: READ, ...see(-1, 1.1, 31, -0.3, 3.7), fov, shift, mood: 4.45, veil: -0.6, rest: true },
-              { at: ["#best .copy", 0.92] as Anchor, ...see(-0.6, 1.3, 30.4, -0.3, 3.8), fov, shift, mood: 4.55, veil: -0.6, rest: true },
+              { at: TO_FILM[1], ...see(-0.6, 1.3, 30.4, -0.3, 3.8), fov, shift, mood: 4.55, veil: -0.6, rest: true },
+              { at: TO_WALL[0], ...see(-1, 1.1, 31, -0.3, 3.7), fov, shift, mood: 4.45, veil: -0.6, rest: true },
             ]
           : [
-              { at: READ, ...see(-1.2, 0.95, 28.6, 0, 4.2), fov, shift, mood: 4.45, veil: -0.6, rest: true },
+              { at: TO_FILM[1], ...see(-1.5, 0.95, 28.8, 0, 4.5), fov, shift, mood: 4.55, veil: -0.6, rest: true },
               { at: ["#best .copy", 0.5] as Anchor, ...see(-1, 1.1, 28.2, 0, 4.5), fov, shift, mood: 4.5, veil: -0.6 },
-              { at: ["#best .copy", 0.92] as Anchor, ...see(-1.5, 0.95, 28.8, 0, 4.5), fov, shift, mood: 4.55, veil: -0.6, rest: true },
+              { at: TO_WALL[0], ...see(-1.2, 0.95, 28.6, 0, 4.2), fov, shift, mood: 4.45, veil: -0.6, rest: true },
             ]),
+        // Through the beam and over the upper edge of the screen to the mosaic beyond.
+        { at: over(0.29), ...see(-1.6, 2.35, 18.4, 0, 4.4), fov, shift, mood: 4.4, veil: -0.4 },
+        { at: over(0.42), ...see(-2, 6, 10, 0, 4.4), fov, shift, mood: 4.32, veil: -0.2 },
+        { at: over(0.61), ...look(spot(-2.6, 12.2, 0), spot(-1, 10, -30), 200), fov, shift, mood: 4.2, veil: -0.2 },
+        { at: over(0.76), ...look(spot(-3, 12.4, -12), [8, 32, -1408], 200), fov: tall ? 57 : lens(41, ratio), shift: tall ? [0, 0.42] : [0.5, -0.1], mood: 4.05, veil: -0.4 },
       ];
     },
     enter: () => here().enter(),
@@ -273,18 +274,20 @@ function open({ engine }: Kit, { film, glows, strands, models, bones, bulbs, fra
     update(at: Now) {
       const { time, dt, robot, through, still, view, sound } = at,
         ease = (a: number, b: number, rate: number) => (fresh || still ? b : damp(a, b, rate, dt)),
-        mine = host(at) === "cinema",
-        leaving = through(...TO_CAMP);
+        place = host(at),
+        mine = place === "cinema",
+        arrival = through(...TO_FILM),
+        leaving = through(...TO_WALL);
       now = time;
       // From down there the dune hides everybody. What is left of the evening are masts, lights and paper.
-      const far = leaving === 1 && hypot(...sub(view.eye, middle)) > 75;
+      const far = arrival === 0 && hypot(...sub(view.eye, middle)) > 75;
       for (const k of [1, 2, 3]) models[k].live = far ? 0 : 1;
       models[0].tiny = far;
       // The sand is coarser than at the wall, as in the camp. It changes while the screen fills the picture.
-      if (host(at) !== "camp") engine.land.detail = mix(1, 0.7, smooth(-4, 9, before(view.eye)));
-      // The show is over before the reader looks back from the camp: the light goes out, then the cloth comes down.
-      light = ease(light, smooth(0.02, 0.2, through(TO_FILM[0], ["#best h2", -1])) * (1 - smooth(0.12, 0.3, leaving)), 5);
-      up = ease(up, 1 - smooth(0.3, 0.72, leaving), 4);
+      if (place !== "camp") engine.land.detail = mix(1, 0.7, smooth(-4, 9, before(view.eye)));
+      // The cloth rises as we cross the dune. The projector starts when it is taut.
+      up = ease(up, smooth(0.28, 0.65, arrival), 4);
+      light = ease(light, smooth(0.65, 0.84, arrival) * (1 - smooth(0.45, 0.64, leaving)), 5);
       film.light = light * (still ? 1 : 0.985 + 0.015 * sin(time * 37) * sin(time * 23));
       film.up = up;
       film.update(dt, still);
@@ -304,7 +307,7 @@ function open({ engine }: Kit, { film, glows, strands, models, bones, bulbs, fra
         glow = light * up * near;
       lampA.color = [0.25 + 2.6 * r, 0.24 + 2.6 * g, 0.26 + 2.6 * b].map((c) => c * 1.5 * glow) as V3;
       lampB.color = [1.5 * light * near, 0.95 * light * near, 0.46 * light * near];
-      if (near > 0 && host(at) !== "camp") engine.lamps = [lampA, lampB];
+      if (near > 0 && place !== "camp") engine.lamps = [lampA, lampB];
       else if (engine.lamps[0] === lampA) engine.lamps = [null, null];
 
       // Heads follow the film. Some lean over to a neighbour, and all of them jump when somebody pokes them.
@@ -365,7 +368,7 @@ function open({ engine }: Kit, { film, glows, strands, models, bones, bulbs, fra
       fresh = false;
     },
     poke(x: number, y: number) {
-      if (!here) return;
+      if (!here || light < 0.3) return;
       const ratio = engine.width / engine.height,
         zoom = hypot(engine.vp[1], engine.vp[5], engine.vp[9]),
         miss = (p: V3, size: number) => {

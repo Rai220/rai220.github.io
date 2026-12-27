@@ -196,3 +196,14 @@
   .subtitles a { font-size: .9375rem; padding-block: 3px }
   .rail { height: 32px }
 }
+#flight .view[data-file^="summit"] {
+  background-position: center 40%;
+  background-size: max(100%, min(100lvh * 2020 / 900, 100vw * 2020 / 1300)) auto;
+}
+@media (max-aspect-ratio: 17/20) {
+  #flight .view[data-file^="summit"] {
+    background-position: center top;
+    background-size: max(100%, min(100vw * 640 / 390, (100svh - 212px) * 640 / 556)) auto;
+  }
+  #flight .view[data-file="lake-tall"] { background-position: center; bottom: 0 }
+}

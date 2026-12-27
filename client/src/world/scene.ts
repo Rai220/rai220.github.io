@@ -36,7 +36,7 @@ export type Api = Omit<World, "sound" | "direct" | "photo">;
 export interface Now {
   /** Seconds since the world appeared, and since the last frame. */
   time: number;
-  /** Time on the film's timeline. The opening sunrise can be replayed and scrubbed. */
+  /** Time on the film's timeline. The sunrise can be replayed and scrubbed. */
   flight?: number;
   dt: number;
   view: View;
@@ -57,7 +57,7 @@ export interface Now {
   still: boolean;
 }
 
-/** One place on the way down. Its things are drawn only while the reader is between `from` and `to`. */
+/** One place on the climb. Its things are drawn only while the reader is between `from` and `to`. */
 export interface Scene {
   from: Anchor;
   to: Anchor;
@@ -85,19 +85,22 @@ export const stage = () => document.querySelector("#world")!.clientHeight || inn
 export const fold = () => Math.min(1, document.querySelector(".hero")!.clientHeight / stage());
 /** Upright windows get their own framing: picture above, words below. */
 export const isTall = (ratio: number) => ratio < 0.85;
-/** Between these two he changes from the valley to the salt: already behind the lens there, still half a kilometre away here. */
-export const LEAVES: [Anchor, Anchor] = [["#edge", 0.9], ["#edge", 0.901]];
-/** The flights from the wall to the cinema and from there down to the camp: the end of one list, the head of what follows. */
-export const TO_FILM: [Anchor, Anchor] = [["#media .copy", 0.9], ["#best h2", -1]],
-  TO_CAMP: [Anchor, Anchor] = [["#best .copy", 0.94], ["#services", 0]];
-/**
- * Whose the wanderer is. He cannot be in three places, so he changes while nobody can see him: from the wall to the
- * cinema when the screen has come between him and the lens and the projector is still behind it, and from there to the
- * camp when the low dune behind the projector covers it. Both depend on nothing but the lens, so they hold in every window.
- */
-export function host({ view: { eye }, through }: Now): "wall" | "cinema" | "camp" {
-  if (through(["#best .copy", 0.4], ["#best .copy", 0.401]) < 1) return before(eye) > 10 ? "cinema" : "wall";
-  return eye[2] < -1519 && eye[1] < 15 ? "camp" : "cinema";
+/** He leaves the salt while the valley path is still half a kilometre away. */
+export const LEAVES: [Anchor, Anchor] = [["#edge", 0.099], ["#edge", 0.1]];
+/** The gaps between the lists give the camera time to cross the next ridge. */
+export const TO_FILM: [Anchor, Anchor] = [["#services .copy", 1], ["#best .copy", 0]],
+  TO_WALL: [Anchor, Anchor] = [["#best .copy", 1], ["#media .copy", 0]];
+/** A knot a fraction of the way across a gap, independent of the length of either list. */
+export function crossing([a, b]: [Anchor, Anchor]) {
+  const start = document.querySelector(a[0])!.getBoundingClientRect(),
+    end = document.querySelector(b[0])!.getBoundingClientRect(),
+    distance = end.top + end.height * b[1] - start.top - start.height * a[1];
+  return (t: number): Anchor => [a[0], a[1] + (t * distance) / start.height];
+}
+/** The dune hides the projector from the camp. The screen in turn hides the wall. */
+export function host({ view: { eye } }: Now): "wall" | "cinema" | "camp" {
+  if (eye[2] < -1519) return "camp";
+  return before(eye) > 10 ? "cinema" : "wall";
 }
 /** Between phone and desktop, widen the lens rather than crop the subject. */
 export const lens = (fov: number, ratio: number) =>

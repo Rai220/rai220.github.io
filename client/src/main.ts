@@ -44,10 +44,10 @@ $("header").addEventListener("focusout", (e) => {
   if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) close();
 });
 
-// The curve in the corner: loss falls as the page does.
+// The route profile rises from the waterline to the summit.
 const scenes = all(".scene"),
   links = all<HTMLAnchorElement>("#nav a"),
-  loss = $("#meter b"),
+  altitude = $("#meter b"),
   run = $<SVGPathElement>("#meter .run"),
   dot = $<SVGCircleElement>("#meter circle"),
   intro = $(".intro"),
@@ -75,14 +75,42 @@ const theme = $<HTMLMetaElement>('meta[name="theme-color"]'),
     camp: "#21323f",
     lake: "#172f48",
   };
-const curve = (t: number) => 4.72 * Math.exp(-4.1 * t) * (1 - t) + 0.16 * Math.exp(-3 * t) * (1 - t) * Math.sin(t * 71) * Math.sin(t * 23 + 1);
-const at = (t: number) => [t * 156 + 2, 41 - Math.max(0, curve(t)) * 8.1];
-$("#meter .track").setAttribute(
-  "d",
-  "M" + Array.from({ length: 121 }, (_, i) => at(i / 120).map((v) => v.toFixed(1)).join()).join("L"),
-);
-run.setAttribute("d", $("#meter .track").getAttribute("d")!);
-run.setAttribute("pathLength", "1");
+// Ground elevations in metres. Connect the landmarks in the document, rather
+// than tracking the camera, which also circles high above the exhibits.
+const trail = [
+  [".hero", 0, 0], ["#about", 0, 1], ["#services", 0.7, 2], ["#best", 0.2, 12],
+  ["#media", 0.2, 25], ["#projects", 0, 31], ["#projects", 0.87, 32],
+  ["#research", 0.08, 45], [".play", 0.56, 46], ["#edge", 0, 100],
+  ["#cubic", 0.25, 125], ["#sdk", 0.25, 127], ["#gigachat4", 0.25, 130],
+  ["#contact", 0, 135], ["#contact", 0.13, 151], ["#contact", 0.35, 189],
+] as const;
+const path = trail.map(([selector, part, height], i) => ({
+  el: $(selector), part, height, at: 0, x: 2 + i * (156 / (trail.length - 1)), y: 41 - height / 5, distance: 0,
+}));
+const measureProfile = () => {
+  let total = 0;
+  path.forEach((p, i) => {
+    const r = p.el.getBoundingClientRect(), prev = path[i - 1];
+    p.at = r.top + scrollY + r.height * p.part;
+    if (i) total += Math.hypot(p.x - prev.x, p.y - prev.y);
+    p.distance = total;
+  });
+  const d = "M" + path.map((p) => [p.x, p.y].join()).join("L");
+  for (const line of [run, $("#meter .track")]) line.setAttribute("d", d);
+};
+function ascend() {
+  // A still page is shorter and can reach the end before the last flight marker.
+  const position = scrollY + innerHeight >= root.scrollHeight - 1 ? path[path.length - 1].at : scrollY;
+  let i = 1;
+  while (i < path.length - 1 && path[i].at < position) i++;
+  const a = path[Math.max(0, i-1)], b = path[i];
+  const t = Math.max(0, Math.min(1, (position - a.at) / (b.at - a.at || 1)));
+  const blend = (v: number, w: number) => v + (w - v) * t;
+  dot.setAttribute("cx", String(blend(a.x, b.x)));
+  dot.setAttribute("cy", String(blend(a.y, b.y)));
+  run.style.strokeDasharray = blend(a.distance, b.distance) + " 300";
+  altitude.textContent = Math.round(blend(a.height, b.height)).toString();
+}
 let pending = 0,
   before = scrollY;
 function place() {
@@ -91,13 +119,8 @@ function place() {
     root.classList.toggle("down", scrollY > before && scrollY > innerHeight * 0.4);
     before = scrollY;
   }
-  const t = Math.min(1, Math.max(0, scrollY / (root.scrollHeight - innerHeight || 1)));
   root.classList.toggle("moved", scrollY > innerHeight * 0.3);
-  const [x, y] = at(t);
-  dot.setAttribute("cx", String(x));
-  dot.setAttribute("cy", String(y));
-  run.style.strokeDasharray = t + " 1";
-  loss.textContent = Math.max(0, curve(t)).toFixed(t > 0.985 ? 3 : 2);
+  ascend();
   const here = root.classList.contains("flat") ? 1 : Math.max(0, Math.min(1, 1.5 - (scrollY / innerHeight) * 5.5));
   intro.parentElement!.style.setProperty("--here", String(here));
   intro.style.pointerEvents = here ? "" : "none";
@@ -116,8 +139,7 @@ function place() {
   });
   let current = scenes[0];
   for (const s of scenes) if (s.getBoundingClientRect().top < innerHeight * 0.45) current = s;
-  // The way out of the summit leads through white cloud, where only dark words can be read.
-  const place = current === scenes[0] && scrollY > innerHeight * 0.52 ? "valley" : current.dataset.scene!,
+  const place = current.dataset.scene!,
     dark = /valley|flat/.test(place);
   document.body.dataset.tone = dark ? "dark" : "light";
   theme.content = (innerWidth / innerHeight < 0.85 ? TALL : SKY)[place];
@@ -130,6 +152,11 @@ function place() {
 const queue = () => (pending ||= requestAnimationFrame(place));
 addEventListener("scroll", queue, { passive: true });
 addEventListener("resize", queue);
+new ResizeObserver(() => {
+  measureProfile();
+  queue();
+}).observe(document.body);
+measureProfile();
 place();
 
 // Headings arrive squeezed and stretch to full width. Their final lines are worked out

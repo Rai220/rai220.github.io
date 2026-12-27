@@ -4,10 +4,9 @@ import { Fire } from "../fire";
 import { spare, type Job } from "../idle";
 import { add, clamp, damp, hypot, mat4, max, min, mix, mix3, mod, PI, pose, sin, smooth, type V3 } from "../math";
 import { CAMP } from "../places";
-import type { Anchor } from "../rail";
 import { forward, right } from "../rig";
 import { BUILD, Robot, type Stance } from "../robot";
-import { host, isTall, lens, TO_CAMP, type Kit, type Now, type Scene } from "../scene";
+import { crossing, host, isTall, lens, TO_FILM, type Kit, type Now, type Scene } from "../scene";
 import { Shape } from "../shape";
 import type { Sound } from "../sound";
 import { Strands } from "../strands";
@@ -33,7 +32,6 @@ const HELD = TURN / 2 + 4;
 
 /** Night. Four tents, one for each way of working together, and two who talk it over by the fire. */
 export function camp(kit: Kit): Scene {
-  // It lies far down the page, so only its camera is there from the start.
   let site: ReturnType<typeof visit> | null = null;
   const finish = spare(
       (function* (): Job {
@@ -45,15 +43,17 @@ export function camp(kit: Kit): Scene {
       return site!;
     };
   return {
-    from: TO_CAMP[0],
-    to: ["#contact", 2],
+    from: ["body", -1],
+    to: TO_FILM[1],
     knots(ratio) {
+      const climb = crossing(TO_FILM);
       // Upright windows look down from a dune: depth becomes height, and the whole camp fits.
       if (isTall(ratio))
         return [
-          { at: ["#services", 0], eye: [39, 13, -1571], yaw: 183, pitch: -17, fov: 54, shift: [0, 0.36], mood: 4.75, veil: -0.5 },
-          { at: ["#services", 0.16], eye: [39.4, 9, -1579.5], yaw: 183.2, pitch: -13, fov: 56, shift: [0, 0.34], mood: 5, veil: -0.6, rest: true },
-          { at: ["#services", 0.85], eye: [39.8, 7, -1581.5], yaw: 183.2, pitch: -9, fov: 56, shift: [0, 0.3], mood: 5, veil: -0.6 },
+          { at: ["#about", 0.1], eye: [39.8, 7, -1581.5], yaw: 183.2, pitch: -9, fov: 56, shift: [0, 0.3], mood: 5, veil: -0.6, rest: true },
+          { at: ["#services", 0.16], eye: [39.4, 9, -1579.5], yaw: 183.2, pitch: -13, fov: 56, shift: [0, 0.34], mood: 5, veil: -0.6 },
+          { at: TO_FILM[0], eye: [39.1, 9.5, -1578.5], yaw: 183, pitch: -14, fov: 56, shift: [0, 0.34], mood: 5, veil: -0.6, rest: true },
+          { at: climb(0.29), eye: [39, 13, -1571], yaw: 183, pitch: -17, fov: 54, shift: [0, 0.36], mood: 4.75, veil: -0.5 },
         ];
       // The camp fills whatever room the words leave, be it half of a wide screen or a third of a small one.
       const words = document.querySelector("#services .copy")!.getBoundingClientRect().right + 34,
@@ -61,10 +61,10 @@ export function camp(kit: Kit): Scene {
         shift: [number, number] = [1 - free, 0.02],
         fov = clamp((Math.atan(0.243 / (ratio * free)) * 360) / PI, 29, 66);
       return [
-        // Backwards over the tents, then down to the water's edge.
-        { at: ["#services", 0.02], eye: [40, 9, -1566], yaw: 186, pitch: -9, fov: max(fov, lens(42, ratio)), shift, mood: 4.75, veil: -0.5 },
-        { at: ["#services", 0.25], eye: [41.4, 2, -1578.5], yaw: 187.7, pitch: 0, fov, shift, mood: 5, veil: -0.55, rest: true },
-        { at: ["#services", 0.78], eye: [41.8, 2, -1579.5], yaw: 187.7, pitch: 0, fov, shift, mood: 5, veil: -0.55 },
+        { at: ["#about", 0.1], eye: [41.8, 2, -1579.5], yaw: 187.7, pitch: 0, fov, shift, mood: 5, veil: -0.55, rest: true },
+        { at: ["#services", 0.22], eye: [41.4, 2, -1578.5], yaw: 187.7, pitch: 0, fov, shift, mood: 5, veil: -0.55 },
+        { at: TO_FILM[0], eye: [41, 2.3, -1577.2], yaw: 187, pitch: -0.7, fov, shift, mood: 5, veil: -0.55, rest: true },
+        { at: climb(0.29), eye: [40, 9, -1566], yaw: 186, pitch: -9, fov: max(fov, lens(42, ratio)), shift, mood: 4.75, veil: -0.5 },
       ];
     },
     enter: () => here().enter(),
@@ -199,11 +199,10 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
   };
   const calls = (i: number) => smooth(0, 0.35, now - greeted[i]) * smooth(2.6, 2.1, now - greeted[i]),
     boots = seats.map((seat): [V3, V3] => (seat === LOG ? [by(seat, 0.56, -0.15, BUILD.ankle), by(seat, 0.44, 0.14, BUILD.ankle)] : [by(seat, 0.5, -0.13, BUILD.ankle), by(seat, 0.6, 0.15, BUILD.ankle)]));
-  const lit = (i: number): Anchor => ["#services", -0.12 + i * 0.05],
-    point = (tent: number) => {
-      chosen = tent;
-      until = now + 14;
-    };
+  const point = (tent: number) => {
+    chosen = tent;
+    until = now + 14;
+  };
 
   return {
     enter() {
@@ -235,39 +234,47 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
       voice = null;
       now = time;
       fire.update(time);
-      // Before he settles down here, he and the light belong to the cinema.
-      const mine = host(at) === "camp";
-      guest = robot;
-      if (mine) engine.lamps = [fire.lamp, fire.bounce];
-      else if (engine.lamps[0] === fire.lamp) engine.lamps = [null, null];
-      // Shadows of the fire only while it is the fire that burns in the first lamp.
-      for (const m of [robot.model, friend.model, models[0]]) m.byFire = mine ? 1 : 0;
-      const away = hypot(view.eye[0] - FIRE[0], view.eye[1], view.eye[2] - FIRE[1]);
-      // Out on the lake the light models will do, first for the two, then for their things, and shadows fade. On the way
-      // down from the wall all of it stays as it was there.
-      const lakeward = view.eye[2] < FIRE[1] ? away : 0;
-      robot.distant = friend.distant = lakeward > 32;
+      // The fire is already lit when seen from across the lake. The second light
+      // belongs to his staff until he joins his colleague on the shore.
+      const near = host(at) === "camp",
+        onShore = through([".hero", 1.45], [".hero", 1.46]) > 0,
+        mine = near && onShore;
+      if (near) {
+        engine.lamps[0] = fire.lamp;
+        if (onShore) engine.lamps[1] = fire.bounce;
+      } else if (engine.lamps[0] === fire.lamp) engine.lamps = [null, null];
+      friend.model.byFire = models[0].byFire = near ? 1 : 0;
+      guest = mine ? robot : null;
+      if (onShore) {
+        robot.model.byFire = mine ? 1 : 0;
+        robot.distant = false;
+      }
+      const away = hypot(view.eye[0] - FIRE[0], view.eye[1], view.eye[2] - FIRE[1]),
+        lakeward = view.eye[2] < FIRE[1] ? away : 0;
+      friend.distant = lakeward > 32;
       models[0].tiny = lakeward > 46;
       cast.shade = 1 - smooth(27, 46, lakeward);
-      // Two passes share the triangles: what the shadows no longer need goes into the mountains.
-      land.detail = mix(0.7, 1, smooth(32, 60, lakeward));
-      // On a phone the text runs over the whole picture: the picture steps back while one reads.
-      if (isTall(ratio)) {
-        const reading = smooth(0.2, 0.75, through(["#services", 0.12], ["#services", 0.4])) * (1 - smooth(0, 1, through(["#services", 0.86], ["#contact", 0])));
-        engine.veil[0] = mix(engine.veil[0], -0.85, reading);
+      if (near) land.detail = mix(0.7, 1, smooth(32, 60, lakeward));
+      // On a phone the words pass over the fire while each list is read.
+      if (isTall(ratio) && onShore) {
+        const intro = through(["#about", 0], ["#about", 1]),
+          reading = max(
+            smooth(0.4, 0.62, intro) * (1 - smooth(0.9, 1, intro)),
+            smooth(0.1, 0.61, through(["#services", 0.12], ["#services", 0.4])) * (1 - smooth(0, 0.36, through(...TO_FILM))),
+          );
+        engine.veil[0] = mix(engine.veil[0], -1, reading);
         engine.veil[1] = mix(0.62, 2.1, reading);
       }
-      // Lanterns are lit one by one along the last bends and lead down to the fire.
-      trail.lit = through(TO_CAMP[0], ["#services", 0.03]);
+      trail.lit = 1 - smooth(0.28, 0.86, through(...TO_FILM));
 
-      // Lamps are lit one after another as the reader arrives; the one he points at is turned up.
+      // The lamp the visitor points at burns brighter.
       if (time > until) chosen = -1;
       const ease = (a: number, b: number, rate: number) => (fresh || still ? b : damp(a, b, rate, dt));
       PLANS.forEach((p, i) => {
         hot[i] = ease(hot[i], i === chosen ? 1 : 0, i === chosen ? 7 : 2.6);
-        const on = smooth(0, 1, through(lit(i), lit(i + 1))), others = chosen >= 0 ? 1 - 0.3 * (1 - hot[i]) : 1;
+        const others = chosen >= 0 ? 1 - 0.3 * (1 - hot[i]) : 1;
         lamp[i] = ease(lamp[i], others, 3);
-        tents.level[i] = on * (0.56 * lamp[i] + 0.66 * hot[i] + 0.02 * sin(time * 9 + i * 2) * sin(time * 2.3 + i));
+        tents.level[i] = 0.56 * lamp[i] + 0.66 * hot[i] + 0.02 * sin(time * 9 + i * 2) * sin(time * 2.3 + i);
         const [x, z] = p.at, y = ground(x, z) + p.lamp[1];
         land.pool.set([x, y, z, p.size], i * 4);
         land.gleam.set([1, 0.6, 0.27].map((c, k) => c * p.cloth[k] ** 0.7 * 1.9 * tents.level[i]), i * 3);
@@ -292,15 +299,15 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
           },
           [0.12 * sin(clock * 0.5), 0, 0.1], clock, dt,
         );
-        friend.solve(sit(1, 1, boots[1], clock, theirs, view.eye), [0, 0, 0], clock, dt);
-        // As long as he is away, nobody can see his colleague either.
-      } else friend.model.live = 0;
+      }
+      if (near) friend.solve(sit(1, 1, boots[1], clock, theirs, view.eye), [0, 0, 0], clock, dt);
+      else friend.model.live = 0;
       fresh = false;
     },
     api: {
       tent: point,
       poke(x: number, y: number) {
-        if (!here) return;
+        if (!here || !guest) return;
         // Whoever is nearest to the click, within reach of a finger.
         const ratio = engine.width / engine.height,
           zoom = hypot(engine.vp[1], engine.vp[5], engine.vp[9]),

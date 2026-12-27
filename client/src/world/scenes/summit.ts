@@ -12,7 +12,7 @@ import type { Ledge } from "../summit/team";
 /** The letter the rope team walks on: a T of the first name, in both languages. On upright screens the sun blinds us above the first one. */
 const plateau = (L: Layout) => (L === TALL ? 7 : 4);
 
-/** Dawn above the clouds. The name rises with the sun, he says hello, and the way down begins with a dive. */
+/** He reaches the crag at sunrise. As the camera clears the cloud bank, the name rises with the sun. */
 export function summit({ engine, english }: Kit): Scene {
   const { gl, letters, clouds, canvas } = engine,
     words: [string, string] = english ? ["KONSTANTIN", "KRESTNIKOV"] : ["КОНСТАНТИН", "КРЕСТНИКОВ"],
@@ -23,7 +23,6 @@ export function summit({ engine, english }: Kit): Scene {
     banks = new Map<string, Bank>(),
     layers = clouds.bank(plunge(), true),
     ledge: Ledge = { left: 0, right: 1, top: 0, front: 0, depth: 1 },
-    // How the name stands here. The lake puts the same letters somewhere else.
     row = new Float32Array(8),
     size = new Float32Array(8);
   let L = WIDE,
@@ -31,7 +30,7 @@ export function summit({ engine, english }: Kit): Scene {
     active = false,
     screens: Screen[] = [],
     stale = true,
-    /** How far the way down has come: 0 at rest, 1 in the white. */
+    /** Cloud cover, from 1 as the climber enters the mist to 0 at the summit. */
     gone = 0,
     beams = 0,
     foam = 0,
@@ -98,31 +97,29 @@ export function summit({ engine, english }: Kit): Scene {
       if (gone < 0.6) crag.shadow.draw(engine.cast);
     };
   return {
-    from: ["body", -1],
-    // Everything is white here, so the valley takes over unseen.
-    to: [".hero", 1.2],
+    from: ["#contact", 0.28],
+    to: ["#contact", 2],
     layout: place,
     knots(ratio) {
       const { fov, shift } = fit(L, canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, fold()),
         tall = L === TALL,
-        // Offsets from where the picture is taken: past his right shoulder, over the edge and down.
         on = (x: number, y: number, z: number, yaw: number, pitch: number) => ({ eye: add(EYE, [x, y, z]), yaw, pitch }),
         wide = lens(46, ratio);
+      // Rise through the pass, clear the ledge and pull back to reveal the climber.
       return [
-        { at: [".hero", 0.5], ...look(EYE, add(EYE, [0, 0, -60])), fov, shift, mood: 0, veil: tall ? -0.72 : -0.2, corner: tall ? 0 : 1, rest: true },
-        { at: [".hero", 0.63], ...on(0.62, 0.1, -3, 0, -3), fov, shift: [shift[0] * 0.8, shift[1] * 0.8], mood: 0, veil: tall ? -0.6 : -0.2, corner: tall ? 0 : 1 },
-        { at: [".hero", 0.74], ...on(1.25, 0.12, -6.2, -2, -12), fov: fov * 0.6 + wide * 0.4, shift: [shift[0] * 0.4, shift[1] * 0.4], mood: 0 },
-        { at: [".hero", 0.83], ...on(1.3, -1.1, -9, -3, -30), fov: wide, mood: 0 },
-        { at: [".hero", 0.93], ...on(0.4, -9.5, -21, -5, -38), fov: wide, mood: 0.03 },
-        { at: [".hero", 1.03], ...on(-2.5, -25, -48, -8, -34), fov: wide, mood: 0.14, white: 0.16 },
-        { at: [".hero", 1.11], ...on(-5.5, -36.5, -76, -11, -28), fov: wide, mood: 0.38, white: 0.74 },
-        // All is white before the eye goes under and could see the letters from below.
-        { at: [".hero", 1.155], ...on(-7.5, -43, -95, -12, -23), fov: wide, mood: 0.54, white: 1 },
-        { at: [".hero", 1.2], ...look([-122, 163, -152], [-122, 128, -250]), fov: wide, mood: 0.8, white: 1 },
+        { at: ["#contact", 0.28], ...look([-122, 163, -152], [-122, 171, -250]), fov: wide, mood: 0.8, white: 1 },
+        { at: ["#contact", 0.315], ...on(-7, -27, -90, -9, 6), fov: wide, mood: 0.38, white: 1 },
+        { at: ["#contact", 0.36], ...on(-4, -19, -49, -6, 6), fov: wide, mood: 0.16, white: 0.38 },
+        { at: ["#contact", 0.42], ...on(0, -7, -21, -3, 4), fov: wide, mood: 0.05 },
+        { at: ["#contact", 0.48], ...on(-0.8, -0.1, -9, -2, 1), fov: wide, mood: 0.01 },
+        { at: ["#contact", 0.54], ...on(-1.1, 0, -4.7, 0, 0), fov: fov * 0.8 + wide * 0.2, shift: [shift[0] * 0.7, shift[1] * 0.7], mood: 0 },
+        { at: ["#contact", 0.65], ...on(0, 0, 0, 0, 0), fov, shift, mood: 0, veil: tall ? -0.52 : -0.2, corner: tall ? 0 : 1, rest: true },
+        { at: ["#contact", 1], ...on(0, 0, 0, 0, 0), fov, shift, mood: 0, veil: tall ? -0.72 : -0.32, corner: tall ? 0 : 1, rest: true },
       ];
     },
     enter() {
       active = true;
+      greeted = false;
       raise();
       engine.solids.push(solids);
       engine.blends.push(blends);
@@ -147,12 +144,12 @@ export function summit({ engine, english }: Kit): Scene {
     },
     ready: () => crag.ready() && sea.ready() && rays.ready() && life.ready(),
     camera({ view, pointer, through }) {
-      const k = (1 - through([".hero", 0.5], [".hero", 0.8])) * (L === TALL ? 0.52 : 1);
+      const k = through(["#contact", 0.5], ["#contact", 0.65]) * (L === TALL ? 0.52 : 1);
       view.eye = add(view.eye, [pointer[0] * 0.32 * k, pointer[1] * 0.12 * k, 0]);
       view.at = add(view.at, [pointer[0] * 1.5 * k, pointer[1] * 0.8 * k, 0]);
       return view;
     },
-    update({ time, flight, dt, robot, pointer, aim, still, view, through, sound }) {
+    update({ time, dt, robot, pointer, aim, still, view, through, sound }) {
       // The letters ring like glass under the pointer or a finger.
       const under = letter(...aim);
       const chime = (i: number, x: number) => {
@@ -166,10 +163,10 @@ export function summit({ engine, english }: Kit): Scene {
       tapped = null;
       const tall = L === TALL,
         // The sun comes up, one letter after another breaks through the cloud, then the light finds its way between them.
-        t = still ? 60 : flight === undefined ? time : flight * 2,
+        t = still ? 60 : 5 * through(["#contact", 0.33], ["#contact", 0.63]),
         up = 1 - (1 - clamp((t - 0.2) / 3.6)) ** 3;
-      gone = through([".hero", 0.5], [".hero", 1.2]);
-      foam = through([".hero", 0.9], [".hero", 1.06]);
+      gone = 1 - through(["#contact", 0.29], ["#contact", 0.65]);
+      foam = 1 - through(["#contact", 0.34], ["#contact", 0.46]);
       engine.rise = clamp((t - 0.1) / 3.4);
       engine.dawn = smooth(0, 2.8, t);
       engine.lift = ((tall ? 2 : 0) - 11 * (1 - up)) * (1 - smooth(0.6, 1, gone));
@@ -194,9 +191,9 @@ export function summit({ engine, english }: Kit): Scene {
       life.march(still ? 6 : time, { ...ledge, top: ledge.top - sunk }, tall ? 3 : 4, tall ? 2.4 : 2.8, sunk < 0.8 * letters.size[0]);
 
       // Once the letters stand he looks back over his shoulder, raises a hand and turns to the horizon again.
-      if (!greeted && t > 3.1) {
+      if (!greeted && t > 4.15) {
         greeted = true;
-        if (!still && t < 20) hail = 0;
+        if (!still) hail = 0;
       }
       if (hail >= 0) hail = hail > 4.8 ? -1 : hail + dt;
       wave = damp(wave, hail > 0.7 && hail < 3.25 ? 1 : 0, 5.5, dt);

@@ -12,7 +12,7 @@ html.flat {
 }
 
 @media screen {
-  html:is(.flat, :not(.js)) #about {
+  html:is(.flat, :not(.js)) #career {
     --photo: url(/scenes/valley.webp);
     --ground: #f2eee7;
     --focus: 91%;
@@ -30,11 +30,11 @@ html.flat {
     --photo: url(/scenes/cinema.webp);
     --ground: #291d35;
   }
-  html:is(.flat, :not(.js)) #services {
+  html:is(.flat, :not(.js)) :is(#about, #services) {
     --photo: url(/scenes/camp.webp);
     --ground: #0e2330;
   }
-  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) {
+  html:is(.flat, :not(.js)) main :is(#career, #research, #projects, #media, #best, #about, #services) {
     --depth: min(100svh, 62.5vw);
     background: var(--ground);
     padding-block: 0;
@@ -53,13 +53,13 @@ html.flat {
       linear-gradient(90deg, var(--ground) 0%, color-mix(in srgb, var(--ground) 90%, transparent) min(44vw, 36rem), transparent 61%),
       var(--photo) right center / var(--still-size);
   }
-  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy {
+  html:is(.flat, :not(.js)) main :is(#career, #research, #projects, #media, #best, #about, #services) > .copy {
     width: min(44vw, 36rem);
     padding-top: max(var(--head), 11svh);
     min-height: 0;
   }
-  html:is(.flat, :not(.js)) main :is(#media, #best, #services) .copy,
-  html:is(.flat, :not(.js)) main :is(#cubic, .play) {
+  html:is(.flat, :not(.js)) main :is(#media, #best, #about, #services) .copy,
+  html:is(.flat, :not(.js)) main :is(#gigachat4, .play) {
     padding-bottom: max(11svh, 60px);
   }
   html:is(.flat, :not(.js)) main #research .play {
@@ -101,23 +101,27 @@ html.flat {
       var(--sculpture) right center / var(--still-size);
   }
 
-  /* The final panorama needs room for the address above the horizon. */
   html:is(.flat, :not(.js)) footer#contact {
-    position: relative;
-    background: #0b1c30;
     min-height: 100svh;
-    padding-top: max(var(--head), 10svh);
+    background: #0e2330;
     scroll-margin-top: 0;
-    isolation: isolate;
+    --summit: url(/scenes/summit-ru.webp);
   }
-  html:is(.flat, :not(.js)) #contact::before {
+  html:is(.flat, :not(.js)):lang(en) footer#contact { --summit: url(/scenes/summit-en.webp) }
+  html:is(.flat, :not(.js)) #contact::after {
     content: var(--still, none);
     position: absolute;
-    z-index: -1;
+    z-index: -2;
     inset: 0;
-    background:
-      linear-gradient(#0b1c3099, transparent 60%, #061520cc),
-      url(/scenes/lake.webp) 72% 62% / var(--still-size);
+    background: var(--summit) 50% 40% / max(100%, min(100svh * 2020 / 900, 100vw * 2020 / 1300)) auto no-repeat;
+  }
+}
+@media screen and (max-aspect-ratio: 17/20) {
+  html:is(.flat, :not(.js)) footer#contact { --summit: url(/scenes/summit-ru-tall.webp) }
+  html:is(.flat, :not(.js)):lang(en) footer#contact { --summit: url(/scenes/summit-en-tall.webp) }
+  html:is(.flat, :not(.js)) #contact::after {
+    background-position: center top;
+    background-size: max(100%, min(100vw * 640 / 390, (100svh - 212px) * 640 / 556)) auto;
   }
 }
 
@@ -146,14 +150,14 @@ html.flat {
       linear-gradient(transparent 77%, var(--ground)),
       var(--photo) var(--focus, 100%) center / var(--still-size);
   }
-  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy,
-  html:is(.flat, :not(.js)) main #about .mark,
+  html:is(.flat, :not(.js)) main :is(#career, #research, #projects, #media, #best, #about, #services) > .copy,
+  html:is(.flat, :not(.js)) main #career .mark,
   html:is(.flat, :not(.js)) main #projects .work,
   html:is(.flat, :not(.js)) main #research .lab {
     width: min(100%, 40rem);
     margin-inline: auto;
   }
-  html:is(.flat, :not(.js)) main :is(#about, #research, #projects, #media, #best, #services) > .copy {
+  html:is(.flat, :not(.js)) main :is(#career, #research, #projects, #media, #best, #about, #services) > .copy {
     padding-top: 1rem;
   }
   html:is(.flat, :not(.js)) main #projects > .copy {

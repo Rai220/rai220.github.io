@@ -1,10 +1,12 @@
 # Konstantin Krestnikov · [krestnikov.org](https://krestnikov.org/)
 
-A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built as one descent. Training a network means walking down a loss landscape, so the page does too: a robot wanderer sets off from a summit at dawn and walks down a valley past what its owner has achieved. He crosses the salt flat where the NeurIPS paper is laid out as pits and a hundred balls, visits an open-air gallery of the projects in the dunes, runs the projector in a cinema under the evening sky, where the most viewed videos and posts of the year are on, and reaches a still lake at night. Whatever can be counted is counted: stacks of stones are benchmark scores, each ball is one per cent of probability, and every small cube of the SDK's sculpture is a thousand downloads.
+A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built around a climb. A robot in an orange scarf sets out from a wooden pier under the stars. The lights along the trail lead past the campfire, an open-air cinema and a mosaic wall. Above the dunes are the salt flat and the final stretch of the trail. The robot follows the milestones of Konstantin’s career from Cubic through the Python SDK to GigaChat 4, then emerges above the clouds at sunrise. The summit stands 189 metres above the lake.
 
-[Desktop preview](docs/desktop.jpg) · [Mobile preview](docs/mobile.jpg)
+Each stack of stones represents a benchmark score. On the salt flat, each ball stands for one per cent of probability in the NeurIPS experiment. In the gallery, each small cube in the SDK sculpture stands for a thousand downloads.
 
-Choose **Watch flight** on the summit for a one-minute tour through eight chapters. Pause, scrub, skip chapters or follow the caption link straight to the relevant section. The camera button saves the current view as a JPEG without the controls. At the lake, touch the sky to start a meteor shower or the water to send ripples across the reflection.
+[Lake on desktop](docs/desktop.jpg) · [Summit on desktop](docs/desktop-summit.jpg) · [Lake on mobile](docs/mobile.jpg) · [Summit on mobile](docs/mobile-summit.jpg)
+
+Choose **Watch flight** at the lake for a one-minute tour through eight chapters. Pause, scrub, skip chapters or follow the caption link straight to the relevant section. The camera button saves the current view as a JPEG without the controls. At the lake, touch the sky to start a meteor shower or the water to send ripples across the reflection.
 
 ## Run locally
 
@@ -48,7 +50,7 @@ All text is static HTML and readable without scripts. `client/src/main.ts` runs 
 
 | File in `client/src/world` | Purpose |
 | --- | --- |
-| `route.ts`, `scenes/` | The places on the way down. Each scene brings its camera positions, light and things |
+| `route.ts`, `scenes/` | The places on the way up. Each scene brings its camera positions, light and things |
 | `rail.ts` | Ties camera positions to parts of the page and flies between them |
 | `moods.ts` | Light by time of day. Every sky is painted by hand on a small grid of colours |
 | `terrain.ts`, `terrain.bin` | One kilometre by two with level of detail and live shadows. Rock, salt, sand and camp are separate shaders, so no place pays for another |
@@ -60,20 +62,21 @@ All text is static HTML and readable without scripts. `client/src/main.ts` runs 
 | `mosaic.ts`, `stele.ts`, `wall.ts` | The monument: nine thousand tiles that fly in, turn over into pictures and ripple when hit |
 | `cinema/` | The open-air cinema: the film and its cloth, the beam of light that carries the colours of the picture, the projector, the audience and the paper planes |
 | `body.ts`, `robot.ts`, `ribbon.ts` | The wanderer: what he is made of, how he moves, and the cloth of his scarf |
-| `summit/` | The first screen: composition, crag, cloud sea, light between the letters, birds and a rope team on a letter |
+| `summit/` | The final panorama, crag, cloud sea, light between the letters, birds and a rope team on a letter |
+| `pier.ts`, `pass.ts` | The timber landing, ropes, lantern glow and mountain silhouette at the lake |
 | `meteors.ts` | Shooting stars and their reflections in the lake |
 | `clouds.ts`, `sheet.ts` | Clouds and distant peaks as baked cut-outs, and the grey sheets their data travels in |
 | `sound.ts`, `timbre.ts` | Music, chimes, boots and wind, computed in the browser. There are no recordings, and nothing plays before the visitor asks |
 | `engine.ts`, `glsl.ts` | Drawing order and the shader code shared by all surfaces |
 | `idle.ts` | Queue for work in spare moments. The first screen starts before the terrain is unpacked, everything below it is built while the reader looks around |
 
-Resolution follows the measured frame time. Drawing stops in hidden tabs. A responsive poster covers the summit until the first frame is ready. Without WebGL2 or JavaScript, each section shows stills captured from the world. With reduced motion, the 3D scenes hold still.
+Resolution follows the measured frame time. Drawing stops in hidden tabs. A responsive poster covers the lake until the first frame is ready. Without WebGL2 or JavaScript, each section shows stills captured from the world. With reduced motion, the 3D scenes hold still.
 
 `client/src/flight.ts` loads on demand. It maps seconds to landmarks in the page, so the tour can move the camera without moving the reader's scroll position. With reduced motion or without WebGL2, the tour uses a sequence of stills and hides the camera button.
 
 Add `?t=6` to freeze the clock and draw one repeatable picture per scroll position. `?stats` logs draw calls, triangles and frame time.
 
-### Regenerate the first screen
+### Regenerate the summit
 
 The clouds, the mountains around the name and the crag are baked offline in C++. The crag is broken out of solid rock, lit by path tracing and photographed from the point where the camera rests (`EYE` in `summit/picture.ts` and `scripts/bake-crag.cpp`). Sunlight is stored apart from skylight, so the wanderer throws a live shadow on it.
 
@@ -87,11 +90,11 @@ mkdir -p /tmp/crag && /tmp/bake-crag /tmp/crag
 cwebp -q 58 -m 6 /tmp/crag/crag.png -o client/src/world/summit/crag.webp && cp /tmp/crag/crag.bin /tmp/crag/crag.json client/src/world/summit/
 ```
 
-The clouds take seconds, the crag a few minutes. If you change the camera in `summit/picture.ts`, check the poster crops in `client/src/style.css` and `scripts/stills.mjs`.
+The clouds take seconds, the crag a few minutes. If you change the camera in `summit/picture.ts`, check the poster crops in `client/src/stills.css` and `scripts/stills.mjs`.
 
 ### Regenerate the stills
 
-Start `npm run dev` on port 5000, then run the following in another terminal. Playwright is only needed for this step. The script visits the demo pages, captures the WebGL canvas and writes the bilingual summit posters, landscapes and sculptures into `client/public/scenes`.
+Start `npm run dev` on port 5000, then run the following in another terminal. Playwright is only needed for this step. The script visits the demo pages, captures the WebGL canvas and writes the lake posters, bilingual summit views, landscapes and sculptures into `client/public/scenes`.
 
 ```sh
 npm install --no-save --package-lock=false playwright

@@ -7,17 +7,17 @@ import { Pictures } from "../pictures";
 import { before, PLAZA } from "../places";
 import type { Anchor } from "../rail";
 import { footfall, forward, path, right } from "../rig";
-import { host, isTall, lens, look, TO_FILM, type Kit, type Now, type Scene } from "../scene";
+import { crossing, host, isTall, lens, look, TO_WALL, type Kit, type Now, type Scene } from "../scene";
 import { Shape } from "../shape";
 import { drift, floodlight, ironwork, Stele } from "../stele";
 import { crown, DEPTH, FLOODS, PANEL, SLAB, within } from "../wall";
 
-/** The dunes are out of sight, the reader arrives, the wall is laid, the list begins and ends. */
-const NEAR: Anchor = ["#projects", 0.98],
-  HERE: Anchor = ["#media", 0],
-  LAID: Anchor = ["#media h2", -1],
+/** The screen hides the wall while the tiles take flight. Beyond it the wall comes together again. */
+const HERE: Anchor = ["#media", 0],
+  LAID = TO_WALL[1],
   READ: Anchor = ["#media .copy", 0.14],
-  [LEFT, GONE] = TO_FILM;
+  LEFT: Anchor = ["#media .copy", 1],
+  GONE: Anchor = ["#projects > .copy", 0];
 /** Seconds the whole assembly takes at least, however fast the reader scrolls. */
 const HASTE = 1.5,
   /** Seconds a picture stays when nobody points at the list any more. */
@@ -56,7 +56,7 @@ export function monument({ engine }: Kit): Scene {
   // The afterglow comes from behind: the whole plaza lies in the shadow of the wall.
   land.block(X - 11, Z, X + 12, Z + 14, Y + 15.3);
 
-  // He comes down from the dunes and stops where the whole picture fits into his eyes.
+  // He crosses the terrace and stops where the whole picture fits into his eyes.
   const plan = (u: number, w: number): [number, number] => [home[0] - u, home[2] - w],
     track = path([plan(-13.2, 7.9), plan(-12.1, 10), plan(-10.4, 11.5), plan(-8.7, 11.5), plan(-7.9, 10.2)]),
     STRIDE = 1.32,
@@ -129,39 +129,50 @@ export function monument({ engine }: Kit): Scene {
   }
 
   let heard = 0,
-    rattles = -1;
+    rattles = -1,
+    visible = false;
+  const solids = () => {
+    if (!visible) return;
+    mosaic.draw();
+    stele.draw();
+  };
+  const blends = () => {
+    if (!visible) return;
+    gusts.draw();
+    beams.draw();
+    mosaic.glint();
+  };
   return {
-    from: ["#projects", 0.9],
-    // It stays in sight behind the camp and across the lake.
-    to: ["#contact", 2],
+    from: TO_WALL[0],
+    to: GONE,
     knots(ratio) {
       const tall = isTall(ratio),
-        shift: [number, number] = tall ? [0, 0.42] : [0.5, -0.1],
-        fov = (f: number) => (tall ? 57 : lens(f, ratio)),
-        see = (u: number, v: number, w: number, tu: number, tv: number) => look(at(u, v, w), at(tu, tv, 0), 180);
+        shift: [number, number] = tall ? [0, 0.5] : [0.5, -0.1],
+        fov = (f: number) => (tall ? 61 : lens(f, ratio)),
+        see = (u: number, v: number, w: number, tu: number, tv: number) => look(at(u, v, w), at(tu, tv, 0), 180),
+        climb = crossing([LEFT, GONE]);
       return [
-        // Backwards from the dunes, past the end of the wall, and round to its face.
-        { at: [`[data-work="${document.querySelectorAll("[data-work]").length - 1}"]`, 1.05], ...see(-62, 23, -150, 0, 0), yaw: 184, pitch: -6, fov: lens(46, ratio), mood: 3.3, veil: -0.3 },
-        { at: ["#projects", 0.97], ...see(-45, 26, -78, 0, 0), yaw: 190, pitch: -7, fov: lens(47, ratio), mood: 3.5 },
-        { at: ["#projects", 0.988], ...see(-29, 11, -12, 0, 0), yaw: 200, pitch: -3, fov: lens(48, ratio), mood: 3.7 },
-        { at: tall ? ["#media", 0.05] : ["#media h2", -8], ...(tall ? see(-19, 6, 47, -2, 6) : see(-24, 5.2, 22, -1, 6)), fov: fov(48), shift: tall ? [0, 0.3] : [0.28, -0.05], mood: 3.95 },
-        { at: ["#media h2", -5], ...(tall ? see(-14, 4.6, 47, 0, 6.6) : see(-22.5, 3, 30, -1, 6.6)), fov: fov(43), shift: tall ? shift : [0.46, -0.1], mood: 4, veil: -0.3 },
-        ...[READ, LEFT].map((at) => ({ at, ...(tall ? see(-11, 4, 48, 0, 6.6) : see(-20, 2.2, 34, -0.9, 6.9)), fov: fov(41.5), shift, mood: 4, veil: -0.6, rest: true })),
+        ...[LAID, READ, LEFT].map((at) => ({ at, ...(tall ? see(-11, 4, 48, 0, 6.6) : see(-20, 2.2, 34, -0.9, 6.9)), fov: fov(41.5), shift, mood: 4, veil: -0.86, rest: true })),
+        // Rise past the right edge of the wall, then turn towards the flags on the dune.
+        { at: climb(0.28), ...(tall ? see(-14, 4.6, 44, 0, 6.6) : see(-22.5, 3, 30, -1, 6.6)), fov: fov(43), shift: tall ? shift : [0.46, -0.1], mood: 4, veil: -0.5 },
+        { at: climb(0.48), ...(tall ? see(-19, 6, 34, -2, 6) : see(-24, 5.2, 22, -1, 6)), fov: fov(48), shift: tall ? [0, 0.3] : [0.28, -0.05], mood: 3.95, veil: -0.25 },
+        { at: climb(0.68), eye: at(-25, 15, -6), yaw: 200, pitch: -3, fov: fov(48), mood: 3.7 },
+        { at: climb(0.84), eye: at(-21, 28, -55), yaw: 190, pitch: -7, fov: fov(47), mood: 3.5 },
+        { at: GONE, eye: [24, 68, -1292], yaw: 186, pitch: -12, fov: fov(46), mood: 3.25 },
       ];
     },
     layout(ratio) {
       mosaic.stars = isTall(ratio) ? 0.62 : 1;
     },
     enter() {
-      engine.solids.push(mosaic.draw, stele.draw);
-      engine.blends.push(gusts.draw, beams.draw, mosaic.glint);
+      engine.solids.push(solids);
+      engine.blends.push(blends);
       fresh = true;
       pictures.load();
     },
     leave() {
-      const mine: unknown[] = [mosaic.draw, stele.draw, gusts.draw, beams.draw, mosaic.glint];
-      engine.solids = engine.solids.filter((d) => !mine.includes(d));
-      engine.blends = engine.blends.filter((d) => !mine.includes(d));
+      engine.solids = engine.solids.filter((d) => d !== solids);
+      engine.blends = engine.blends.filter((d) => d !== blends);
       release();
       iron.live = lights.live = 0;
     },
@@ -190,17 +201,26 @@ export function monument({ engine }: Kit): Scene {
         far = Math.hypot(view.eye[0] - home[0], view.eye[2] - home[2]);
       clock = time;
       calm = still;
+      // The wall is hidden beyond the ridge from the far shore. Reveal it behind
+      // the cinema screen so that the first sight of it is the flight of tiles.
+      visible = through(...TO_WALL) > 0.2;
+      if (!visible) {
+        release();
+        iron.live = lights.live = 0;
+        fresh = true;
+        return;
+      }
+      engine.veil[1] = isTall(now.ratio) ? 0.69 : 0.83;
       mosaic.far = far > 95;
-      // The edge of the plateau hides its foot from the cinema on.
+      // Until the cinema the edge of the plateau hides the foot of the monument.
       iron.live = far > 125 || view.eye[2] < -1480 ? 0 : 1;
       lights.live = iron.live * FLOODS.length;
       mosaic.thick = engine.quality > 0.4;
       gusts.force = 1.25 * clamp((engine.quality - 0.4) * 5) * smooth(110, 70, far);
       // The lamps strike one after another and take a second to reach full power. Only the lamps
       // stutter, not the wall: a flashing wall would be unkind to sensitive eyes.
-      const dusk = through(NEAR, ["#media", 0.04]),
-        // It steps back behind the cinema, and stays a landmark for the rest of the way.
-        full = 130 * (1 - 0.6 * through(LEFT, GONE) + 0.15 * through(["#best .copy", 1], ["#services", 0.25]));
+      const dusk = 1 - smooth(0.46, 0.7, through(LEFT, GONE)),
+        full = 130 * (0.4 + 0.6 * through(...TO_WALL));
       let glow = 0;
       FLOODS.forEach((_, i) => {
         const o = i * 4 + 3,
@@ -221,13 +241,13 @@ export function monument({ engine }: Kit): Scene {
       else mosaic.show(mosaic.level > 0.99 ? wanted : -1);
       mosaic.update(dt, time);
       // Smalt clicks where it meets the mortar, and again when a wave of turning tiles runs over the wall.
-      if (sound && (Math.abs(mosaic.level - heard) > 0.002 || time < rattles)) {
+      if (sound && before(view.eye) < 8 && (Math.abs(mosaic.level - heard) > 0.002 || time < rattles)) {
         heard = mosaic.level;
         sound.tile(0.25 + 0.4 * Math.random(), engine.project(at(18 * Math.random() - 9, clamp(mosaic.edge, 1, 11), 0))[0]);
       }
-      // The lamps on the sand go out while the lens crosses the screen of the cinema: from there on that one gives the light.
+      // Once over the screen the foreground light comes from the wall.
       const dim = smooth(-4, -11, before(view.eye));
-      if (through(NEAR, HERE) > 0 && host(now) === "wall") {
+      if (host(now) === "wall") {
         robot.shown = true;
         // He watches the wall grow, then the robot on it, and turns to whatever stirs.
         const gaze: V3 =

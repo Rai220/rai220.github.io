@@ -23,6 +23,7 @@ const MOON = 0.0185;
 
 const FS = `${FRAME}${AIR}
 uniform sampler2D tNoise, tGalaxy, tMoon;
+uniform vec4 uLake;
 in vec3 vDir; flat in vec3 vTint;
 out vec4 color;
 /** The Milky Way, painted offline in its own coordinates. */
@@ -36,8 +37,8 @@ vec3 galaxy(vec3 d) {
   return c * c;
 }
 /** Lit from below the horizon, where the sun is; the rest glows faintly in the light of the earth. */
-vec3 moon(vec3 d) {
-  vec3 m = uMoon.xyz, side = normalize(cross(vec3(0., 1., 0.), m)), up = cross(m, side);
+vec3 moon(vec3 d, vec3 m) {
+  vec3 side = normalize(cross(vec3(0., 1., 0.), m)), up = cross(m, side);
   vec2 q = vec2(-dot(d, side), dot(d, up)) / ${MOON};
   float r = dot(q, q);
   if (r > 1.2) return vec3(0.);
@@ -55,12 +56,23 @@ vec3 day(vec3 d) {
   c = 1. - (1. - min(c, 1.)) * (1. - min(uGlow.rgb * halo, 1.)) + max(c - 1., 0.);
   c += uSunCol.w * vec3(3.2, 3., 2.5) * smoothstep(.99962, .99974, s) * smoothstep(-.012, .004, d.y);
   if (uDown.w > .001 && d.y > -.02) {
-    float m = max(0., dot(d, uMoon.xyz)), thick = smoothstep(.0, .26, d.y);
+    vec3 crescent = normalize(mix(uMoon.xyz, uLake.xyz, uLake.w));
+    float m = max(0., dot(d, crescent)), thick = smoothstep(.0, .26, d.y);
     // Air near the horizon swallows the faint light, the blue part first.
     vec3 band = galaxy(d) * mix(vec3(.34, .22, .13), vec3(1.), thick) * pow(uDown.w, 4.);
+    if (uLake.w > .001 && d.z > .3) {
+      // The first light reaches the high vapour over the pass. Blue still holds overhead.
+      vec2 q = d.xy / d.z;
+      vec4 wisp = texture(tNoise, q * vec2(.53, 2.7) + vec2(uCam.w * .0008, 0.));
+      float blush = exp(-8. * abs(q.x - .02) - 22. * abs(q.y - .156 + .037 * (wisp.r - .5)));
+      float haze = exp(-4. * abs(q.x - .04) - 8. * abs(q.y - .14));
+      vec3 blue = c * vec3(.60, .65, 1.2) + vec3(.012, .003, .032) * haze;
+      c = mix(c, blue + vec3(.46, .119, .038) * blush + vec3(.11, .018, .066) * haze, uLake.w);
+      band *= mix(vec3(1.), vec3(.45, .48, .77), uLake.w);
+    }
     c += band * .24 * (1. - .8 * uMoon.w * pow(m, 60.));
     c += uMoon.w * vec3(.20, .30, .44) * (.16 * pow(m, 900.) + .075 * pow(m, 90.) + .035 * pow(m, 14.));
-    if (m > .9994) c += moon(d) * uMoon.w;
+    if (m > .9994) c += moon(d, crescent) * uMoon.w;
   }
   // High thin cloud, lit from the sun side.
   if (d.y > .015) {
@@ -173,6 +185,7 @@ export class Sky {
   private store: WebGLBuffer;
   private count = 0;
   readonly meteors: Meteors;
+  readonly lake = new Float32Array(4);
   constructor(private gl: GL) {
     this.program = program(gl, VS, FS, "sky");
     this.points = program(gl, STAR_VS, STAR_FS, "stars");
@@ -223,6 +236,7 @@ export class Sky {
     const gl = this.gl,
       p = this.program.use();
     gl.uniformMatrix4fv(p.u("uRay"), false, ray);
+    gl.uniform4fv(p.u("uLake"), this.lake);
     gl.bindVertexArray(this.empty);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);

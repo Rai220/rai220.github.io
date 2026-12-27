@@ -135,8 +135,7 @@ svg {
   transform: none;
 }
 
-/* Both poster crops use the same lens as summit/picture.ts. The extra sky and
-   rock around them cover the space to the edges of a squarer window. */
+/* The lake is visible before the first frame and in browsers without WebGL. */
 #world {
   position: fixed;
   inset: 0;
@@ -154,11 +153,10 @@ svg {
   display: block;
 }
 #poster img {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  transform: translate(-50%, -40%);
-  width: max(100%, min(100lvh * 2020 / 900, 100vw * 2020 / 1300));
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
 }
 #world canvas {
   opacity: 0;
@@ -167,21 +165,12 @@ svg {
 .live #world canvas {
   opacity: 1;
 }
-/* Keep the summit behind its own text when the reader scrolls a still page. */
+/* Keep the lake behind its own text when the reader scrolls a still page. */
 html:is(.flat, :not(.js)):not(.touring) #world {
   position: absolute;
   height: 100svh;
   min-height: 310px;
 }
-@media (max-aspect-ratio: 17/20) {
-  #poster img {
-    top: 0;
-    transform: translateX(-50%);
-    width: max(100%, min(100vw * 640 / 390, (100svh - 212px) * 640 / 556));
-    min-height: 100%;
-  }
-}
-
 /* Header */
 header {
   position: fixed;
@@ -215,7 +204,7 @@ header::before {
 .moved:not(.down) header::before {
   opacity: 1;
 }
-/* Against the sunrise it needs a breath of the same. */
+/* Against the sky it needs a breath of the same. */
 html:not(.moved) header::before {
   opacity: 0.57;
 }
@@ -251,7 +240,7 @@ nav,
 }
 nav {
   display: flex;
-  gap: clamp(16px, 1.92vw, 36px);
+  gap: clamp(13px, 1.53vw, 32px);
   white-space: nowrap;
 }
 nav a,
@@ -412,27 +401,58 @@ p {
   transform: translate(3px, -3px);
 }
 
-/* Summit */
+/* The landing */
 .hero {
   height: 100svh;
   min-height: 310px;
-  margin-bottom: 70svh;
+  margin-bottom: 60svh;
 }
-/* The poster and the live scene both spell the accessible heading. */
-@media screen and (forced-colors: none) {
-  html:is(.live, :not(.missing)) .hero h1 {
-    position: absolute;
-    clip-path: inset(50%);
-    padding: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-}
+/* Dawn catches the edges of the letters on the lake. */
 .hero h1 {
-  padding-top: 17svh;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: max(12svh, var(--head));
   text-align: center;
-  font-size: min(8vw, 12svh);
+  font-size: min(8.8vw, 14svh);
+  line-height: .91;
+  font-stretch: 145%;
+  letter-spacing: -.01em;
+  opacity: var(--here, 1);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 12px #10284866);
+}
+.hero h1 span {
+  display: block;
+  background: linear-gradient(165deg, #fffdf1 20%, #f4efe4 60%, #ffc87c);
+  color: transparent;
+  background-clip: text;
+}
+@media (max-aspect-ratio: 17/20) {
+  .hero h1 {
+    top: max(10.8svh, 60px);
+    font-size: min(13.4vw, 6.5svh);
+    font-stretch: 92%;
+    line-height: .98;
+    letter-spacing: -.01em;
+  }
+  #poster img { object-position: 60% 25% }
+}
+@media (min-aspect-ratio: 3/5) and (max-aspect-ratio: 17/20) {
+  .hero h1 { font-stretch: 118% }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 17/20) {
+  .hero h1 {
+    font-size: min(6.6vw, 11svh);
+    font-stretch: 92%;
+    white-space: nowrap;
+    top: max(19svh, var(--head));
+  }
+  .hero h1 span { display: inline }
+  .hero h1 span + span { margin-left: .12em }
+}
+@media (forced-colors: active), print {
+  .hero h1 span { color: inherit }
 }
 .intro {
   position: absolute;
@@ -604,7 +624,7 @@ p {
 @media (min-width: 70.01em) {
   header {
     height: clamp(76px, 9.5svh, 106px);
-    gap: clamp(28px, 3.5vw, 72px);
+    gap: clamp(20px, 2.5vw, 60px);
     font-size: clamp(.9375rem, 1.11vw, 1.0625rem);
   }
   .tools { gap: 8px }
@@ -649,7 +669,8 @@ p {
   header::before { inset-block-end: -14px }
   .logo img { width: 44px }
 }
-@media (max-height: 620px) and (max-aspect-ratio: 17/20) {
+@media (max-height: 650px) and (max-aspect-ratio: 17/20) {
+  .intro p span:last-of-type { display: none }
   .hero::before {
     background: linear-gradient(0deg, #090e23ed, #111323c9 34%, transparent 49%);
   }
@@ -659,26 +680,37 @@ p {
 }
 
 /* Valley */
-#about .copy {
+#career .copy {
   /* Snow glare around the letters keeps them legible over grass and stones. */
   text-shadow:
     0 0 0.35em rgb(var(--veil) / 0.55),
     0 0 1.1em rgb(var(--veil) / 0.75);
 }
-#about .copy {
+#career .copy {
   width: min(100%, 32.9375rem, 46vw);
 }
+#career {
+  padding-bottom: 26svh;
+  scroll-margin-top: -70svh;
+}
+#edge {
+  height: 90svh;
+}
 #about {
-  min-height: 150svh;
-  padding-block: 24svh 60svh;
+  min-height: 100svh;
+  padding-block: 25svh 15svh;
+}
+#about .copy,
+#services .copy {
+  width: min(100%, 38rem, 44vw);
+}
+@media (max-aspect-ratio: 17/20) {
+  #about { padding-top: 58svh }
+  #about .copy, #services .copy { width: 100% }
 }
 
-/* The last stretch of this section, over which the picture flies on to the salt. */
-#edge {
-  position: absolute;
-  inset: auto 0 0;
-  height: 150svh;
-  visibility: hidden;
+@media (min-aspect-ratio: 17/20) {
+  #career .copy { padding-bottom: 18svh }
 }
 
 /* Milestones: what he has done, one after another beside the path. */
@@ -789,7 +821,8 @@ html:not(.live) .pictured {
 
 /* Salt flat */
 #research {
-  padding-block: 22svh 50svh;
+  padding-block: 50svh 38svh;
+  scroll-margin-top: -30svh;
 }
 #research .copy {
   width: min(100%, clamp(21.25rem, 44vw, 37.1875rem));
@@ -967,9 +1000,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 /* Dunes. The first screen belongs to the word in the sand; the text waits in the shade below it.
    The empty stretch above it is the flight over the dunes, which links to #projects skip. */
 #projects {
-  --flight: 104svh;
-  padding-block: var(--flight) 40svh;
-  scroll-margin-top: calc(var(--flight) * -1);
+  padding-bottom: 82svh;
 }
 #projects > .copy {
   min-height: 100svh;
@@ -1072,15 +1103,15 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 /* Monument */
 #media {
   /* The empty stretch in front is for the wall being laid. Links to #media skip it. */
-  padding-block: 92svh 40svh;
-  scroll-margin-top: -72svh;
+  padding-block: 96svh 112svh;
+  scroll-margin-top: -74svh;
 }
 #content {
-  scroll-margin-top: -72svh;
+  scroll-margin-top: -74svh;
 }
 /* An old address of the projects. */
 #impact {
-  scroll-margin-top: -104svh;
+  scroll-margin-top: 0;
 }
 #media .copy {
   width: min(100%, 40.375rem, 46vw);
@@ -1199,8 +1230,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 
 /* Cinema. The stretch in front is for the flight over the edge of the screen. */
 #best {
-  padding-block: 128svh 44svh;
-  scroll-margin-top: -104svh;
+  padding-block: 90svh 60svh;
+  scroll-margin-top: -68svh;
 }
 #best .copy {
   width: min(100%, 36rem, 41vw);
@@ -1239,23 +1270,41 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   color: var(--soft);
 }
 
-/* Lake. First a long look at the water, then the address. Links to it go straight to the end. */
+/* The address rises into the shade below the climber. */
 #contact {
-  min-height: 190svh;
+  min-height: 230svh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding-top: calc(90svh + 84px);
-  scroll-margin-top: -90svh;
+  justify-content: flex-end;
+  padding-bottom: max(20px, 3svh, env(safe-area-inset-bottom));
+  scroll-margin-top: -130svh;
+  isolation: isolate;
+  text-shadow: 0 2px 8px #02132c99;
+}
+#contact::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 100svh;
+  pointer-events: none;
+  background: radial-gradient(ellipse 68% 60% at 5% 99%, #051d2fed, #082b3a94 55%, transparent 98%),
+    linear-gradient(0deg, #0d192766, transparent 25%);
 }
 #contact .copy {
-  width: auto;
+  width: max-content;
   max-width: 100%;
-  text-align: center;
-  text-shadow: 0 2px 3px #02132c9e, 0 2px 8px #02132ce0;
+}
+#contact .arrival {
+  font-weight: 500;
+  font-size: .9375rem;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  margin-bottom: 1svh;
 }
 #contact h2 {
-  font-size: clamp(2.375rem, min(6.2vw, 11svh), 7.375rem);
+  font-size: clamp(1.875rem, min(4.2vw, 7.1svh), 5.5rem);
+  margin-bottom: 1.3svh;
 }
 .address {
   position: relative;
@@ -1289,33 +1338,60 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   color: #180a04;
 }
 #contact .links {
-  justify-content: center;
-  margin-top: 34px;
+  gap: 4px clamp(12px, 2.1vw, 34px);
+  margin-top: max(18px, 2.2svh);
 }
-@media (max-width: 31em) {
+.bottom {
+  margin-top: max(14px, 3.5svh);
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 0 32px;
+  font-size: .9375rem;
+}
+@media (max-width: 58em) {
+  .bottom { gap: 0 16px }
+  #contact .links { font-size: .9375rem }
+}
+@media (max-aspect-ratio: 17/20) {
+  #contact {
+    text-align: center;
+    align-items: center;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #contact::before {
+    background: linear-gradient(transparent 51%, #071028ac 71%, #050e20ed);
+  }
+  #contact .arrival { margin-bottom: 4px }
+  #contact .links, .bottom { justify-content: center }
+  #contact .links { margin-top: 16px }
+  #contact .links a { padding-block: 6px }
+  #contact h2 { margin-bottom: 2px }
+  .bottom { margin-top: 10px }
+  .bottom a { padding-block: 4px }
+}
+@media (max-width: 30em) {
   #contact .links {
     display: grid;
     grid-template-columns: repeat(2, max-content);
-    gap: 6px 32px;
+    gap: 2px 32px;
   }
   #contact .links a { justify-content: space-between }
 }
-.bottom {
-  margin-top: auto;
-  padding-block: 30px;
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 20px;
-  font-size: 0.9375rem;
+@media (max-height: 630px) and (min-aspect-ratio: 17/20), (max-height: 735px) and (max-aspect-ratio: 17/20) {
+  #contact .arrival { display: none }
+  #contact { padding-bottom: max(6px, env(safe-area-inset-bottom)) }
+  #contact h2 { margin-bottom: 0 }
+  #contact .links { margin-top: 6px }
+  #contact .links a { padding-block: 4px }
+  #contact .bottom { margin-top: 6px }
 }
-/* The curve sits in the right corner. */
-@media (min-width: 53.8125em) {
-  .bottom {
-    justify-content: flex-start;
-    gap: 44px;
-  }
+@media (max-height: 500px) and (min-aspect-ratio: 17/20) {
+  #contact::before { background: linear-gradient(transparent 40%, #071527dd) }
+  #contact h2 { position: absolute; clip-path: inset(50%) }
+  #contact .bottom a { padding: 3px 0 }
+  #contact .links svg { display: none }
+  #contact .links { gap: 6px 18px; margin-top: 0 }
 }
 .bottom a {
   display: inline-flex;
@@ -1327,7 +1403,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   width: 17px;
 }
 
-/* The scrollbar of this site is a training curve. */
+/* The altitude profile follows the same route as the climber. */
 #meter {
   position: fixed;
   z-index: 4;
@@ -1461,13 +1537,15 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     transition-property: opacity, transform;
   }
   /* Load the thumbnails only when the menu opens. */
-  header:has(#menu[aria-expanded="true"]) a[href="#about"] { --preview: url(/scenes/valley.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#about"] { --preview: url(/scenes/camp.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#career"] { --preview: url(/scenes/valley.webp) }
   header:has(#menu[aria-expanded="true"]) a[href="#research"] { --preview: url(/scenes/salt.webp) }
   header:has(#menu[aria-expanded="true"]) a[href="#projects"] { --preview: url(/scenes/project-1.webp) }
   header:has(#menu[aria-expanded="true"]) a[href="#media"] { --preview: url(/scenes/mosaic.webp) }
   header:has(#menu[aria-expanded="true"]) a[href="#best"] { --preview: url(/scenes/cinema.webp) }
   header:has(#menu[aria-expanded="true"]) a[href="#services"] { --preview: url(/scenes/camp.webp) }
-  header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/lake.webp) }
+  header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/summit-ru.webp) }
+  :lang(en) header:has(#menu[aria-expanded="true"]) a[href="#contact"] { --preview: url(/scenes/summit-en.webp) }
   .tools {
     gap: 0;
   }
@@ -1543,7 +1621,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
   /* The picture first, then the words, which pass over it on their way up. */
   .mark,
-  #about .copy {
+  #career .copy {
     width: 100%;
   }
   .mark {
@@ -1551,8 +1629,8 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     justify-content: flex-start;
     padding: 56svh 0 16svh;
   }
-  #about {
-    padding-top: 58svh;
+  #career .copy {
+    padding-top: 36svh;
   }
   #research {
     padding-top: 104svh;
@@ -1625,17 +1703,17 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     scroll-margin-top: -54svh;
   }
   #media {
-    padding-top: 116svh;
+    padding-top: 114svh;
   }
   #best {
-    padding-top: 150svh;
+    padding-top: 114svh;
   }
   #media,
   #content {
-    scroll-margin-top: -66svh;
+    scroll-margin-top: -64svh;
   }
   #best {
-    scroll-margin-top: -100svh;
+    scroll-margin-top: -64svh;
   }
   :is(#media, #best) .copy {
     width: 100%;
@@ -1708,11 +1786,12 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 @media (max-width: 370px) {
   #watch svg { width: 36px }
   .js #watch { gap: 4px }
+  .hero .actions { gap: 10px }
   #services h2 {
     font-size: min(2.25rem, 10.4vw);
   }
   .hero .primary {
-    padding: 0 calc(31px + var(--fringe)) 0 13px;
+    padding: 0 calc(28px + var(--fringe)) 0 10px;
   }
   .hero .primary svg {
     display: none;
@@ -1763,7 +1842,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   --sky: linear-gradient(#cfe3d6, #e9ead6);
 }
 .scene[data-scene="summit"] {
-  --sky: none;
+  --sky: linear-gradient(#486f79, #101a2c);
 }
 .scene[data-scene="flat"] {
   --sky: linear-gradient(#e9ead6, #e3eeee);
@@ -1781,7 +1860,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   --sky: linear-gradient(#232a55, #10283f);
 }
 .scene[data-scene="lake"] {
-  --sky: linear-gradient(#10283f, #071524);
+  --sky: none;
 }
 .flat .scene {
   background: var(--sky);
@@ -1798,7 +1877,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 }
 .flat #projects,
 html:not(.js) #projects {
-  --flight: 16svh;
+  padding-bottom: 0;
   scroll-margin-top: 0;
 }
 .flat #projects > .copy,
@@ -1808,7 +1887,8 @@ html:not(.js) #projects > .copy {
 :is(.flat, html:not(.js)) :is(#research, #media, #best, #content, #impact) {
   scroll-margin-top: 0;
 }
-/* Nor is there a picture to leave room for. */
+html:is(.flat, :not(.js)) #edge { display: none }
+html:is(.flat, :not(.js)) #career { scroll-margin-top: 0 }
 :is(.flat, html:not(.js)) :is(#about, #research, #media, #best, #services) {
   padding-top: 14svh;
 }
@@ -1894,6 +1974,7 @@ html:not(.js) #projects > .copy {
     padding-block: 12pt !important;
     margin: 0 !important;
   }
+  #edge,
   #copy,
   #world,
   header,

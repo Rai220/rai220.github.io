@@ -59,14 +59,15 @@ export function flat({ engine }: Kit): Scene {
   };
 
   return {
-    from: ["#edge", 0.55],
+    from: ["#projects", 0.96],
     // Until the salt has left the lower edge of the picture.
-    to: ["#research", 1.12],
+    to: ["#edge", 0.25],
     knots(ratio) {
       const tall = isTall(ratio),
         beside = look([me[0] + 2.4, Y + 5.8, me[2] + 23], [TX, Y + 2, TZ]),
         above = look([X + 3.5, Y + 92, Z + 124], [X + 3.5, Y - 2, Z - 1]),
-        leave: Knot = { at: ["#research", 1.02], ...look([X + 60, 96, Z - 60], [20, 34, -1100]), fov: lens(46, ratio), mood: 2.5 };
+        arrive: Knot = { at: ["#research", 0.012], ...look([X + 29, 88, Z - 54], [TX, Y, TZ], 180), fov: lens(48, ratio), mood: 2.26 },
+        around: Knot = { at: ["#research", 0.04], ...look([TX + 37, 73, TZ + 13], [TX, Y, TZ], 180), fov: lens(48, ratio), mood: 2.08 };
       if (tall) {
         // Upright windows: the picture travels with the text, always in the gap between two paragraphs.
         const close = look([me[0] - 3, Y + 4.6, me[2] + 16], [me[0] + 4, Y + 1.4, me[2] - 10]),
@@ -78,10 +79,10 @@ export function flat({ engine }: Kit): Scene {
           // Clear of the controls, which keep to the part of the window that is always seen.
           held = 1.6 - 1.1 * fold();
         return [
-          near(["#research .copy", -0.36], -0.35), near(["#research .copy", 0.02], 0.45), near(["#research .copy", 0.95], 1.9),
+          arrive, around,
+          near(["#research .copy", -0.28], -0.35), near(["#research .copy", 0.02], 0.45), near(["#research .copy", 0.95], 1.9),
           // The lens rises over empty salt; the pits come down from the upper edge once the words have left it.
           far(words(0.2), 1.7), far(words(-0.02), 0.35), far([".play", 0.03], held, true), far([".play", 0.5], held, true), far([".play", 0.95], 1.6),
-          leave,
         ];
       }
       // The words take a part of the width on the left; the picture gets the middle of the rest.
@@ -93,12 +94,12 @@ export function flat({ engine }: Kit): Scene {
         room = min(1, ((0.98 - playing) / 0.6) * (max(1.5, ratio) / 1.6)),
         fov = (2 * atan(tan((lens(28, ratio) * PI) / 360) / room) * 180) / PI;
       return [
+        arrive, around,
         // Beside him, close to the ground: the lake, the mountains, the sky.
         { at: ["#research .copy", 0.35], ...beside, fov: lens(40, ratio), shift: [max(0.54, reading * 2.6 - 0.6), 0], mood: 2, rest: true },
         // From above, like a map: every ball can be counted. The view waits as long as the controls do.
         { at: [".play", 0.3], ...above, fov, shift: [playing, 0.04], mood: 2, rest: true },
         { at: [".play", 0.72], ...above, fov, shift: [playing, 0.04], mood: 2, rest: true },
-        leave,
       ];
     },
     enter() {
@@ -139,8 +140,8 @@ export function flat({ engine }: Kit): Scene {
       });
       if (game.balls.loud > 1.4) sound?.knock(min(1, game.balls.loud / 11), engine.project(spot(game.balls.who))[0]);
       game.balls.loud = 0;
-      // Seen from the valley, the pits open one breath after the other instead of being there at once.
-      const open = smooth(0, 1, through(["#edge", 0.57], ["#edge", 0.84]));
+      // The pits open as the camera passes over the last dune.
+      const open = smooth(0, 1, through(["#projects", 0.975], ["#research", 0.005]));
       land.pits.field[3] = max(0.001, open);
       land.press();
       balls.update(Array.from(engine.frame.subarray(F.sun, F.sun + 3)) as V3, moved);
@@ -150,8 +151,8 @@ export function flat({ engine }: Kit): Scene {
       flags.update(ground, (k) => game.goal[k] > 0, open, [wind[0] * 1.9, wind[1], wind[2] * 1.9], time, dt, fresh || still);
       fresh = false;
 
-      // He belongs to the valley until the reader has left it, and to the dunes afterwards.
-      if (!through(...LEAVES) || through(["#research", 0.95], ["#research", 0.96])) return;
+      // Take over from the gallery guide, then hand him to the uphill trail.
+      if (through(...LEAVES) || !through(["#projects", 0.975], ["#projects", 0.98])) return;
       // His eyes follow whatever rolls fastest, near things first.
       let goal: V3 = [TX + 6 * sin(time * 0.17), Y - 3, TZ + 4 * sin(time * 0.23 + 1)],
         most = 2.2;

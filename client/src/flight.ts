@@ -2,8 +2,8 @@ import type { World } from "./world";
 import "./flight.css";
 
 /** Edit points, in seconds, along the same path as a reader scrolling the page.
- * Dwell at the landmarks, cross the layer of white cloud quickly and allow time
- * for the flags to unfurl, the mosaic to assemble and the name to rise at night. */
+ * Climb from the pier to the summit. Hold the gallery views long enough
+ * to see the shadows and cross the layer of white cloud quickly. */
 function measure() {
   const height = document.querySelector("#world")!.clientHeight;
   const stop = (seconds: number, selector: string, fraction: number) => {
@@ -12,17 +12,18 @@ function measure() {
   };
   const works = document.querySelectorAll(".work");
   return [
-    [0, 0], [2.4, 0], stop(4, ".hero", 0.95), stop(5, ".hero", 1.65),
-    stop(6.5, "#about .copy", 0.4), stop(8.5, "#gigachat4", 0.45), stop(10, "#gigachat4", 0.68),
-    stop(11.6, "#sdk", 0.5), stop(13, "#cubic", 0.42), stop(14.3, "#cubic", 0.72),
-    stop(17, "#research .copy", 0.08), stop(18, "#research .copy", 0.25),
-    stop(20.2, ".play", 0.32), stop(22, ".play", 0.56),
-    stop(23.4, "#projects > .copy", -0.96), stop(26.8, "#projects > .copy", 0.5), stop(28.4, "#projects > .copy", 0.62),
-    ...Array.from(works, (el, i) => stop(30.4 + 7.2 * i / Math.max(1, works.length - 1), "#" + el.id, 0.5)),
-    stop(40.5, "#media .copy", 0.04), stop(44, "#media .copy", 0.92),
-    stop(46.8, "#best .copy", 0.08), stop(50, "#best .copy", 0.94),
-    stop(52.5, "#services", 0.23), stop(54.5, "#services", 0.74),
-    stop(57.5, "#contact", 0.74), stop(60, "#contact", 0.88),
+    [0, 0], [2.55, 0], stop(3.5, ".hero", 1), stop(4.25, ".hero", 1.45),
+    stop(5.8, "#about", 0.4), stop(7.5, "#services", 0.22), stop(9, "#services", 0.78),
+    stop(10.4, "#best", 0.06), stop(11.5, "#best .copy", 0.16), stop(14.4, "#best .copy", 0.89),
+    stop(15.6, "#media", 0.04), stop(17.2, "#media .copy", 0.14), stop(19.6, "#media .copy", 0.97),
+    stop(21, "#projects > .copy", -0.46), stop(22.2, "#projects > .copy", 0.4), stop(23.9, "#projects > .copy", 0.62),
+    ...Array.from(works, (el, i) => stop(25.4 + 7.2 * i / Math.max(1, works.length - 1), "#" + el.id, 0.5)),
+    stop(33.9, "#projects", 1), stop(35.7, "#research .copy", 0.05), stop(36.9, "#research .copy", 0.3),
+    stop(39, ".play", 0.32), stop(40.6, ".play", 0.56), stop(42, "#edge", 0),
+    stop(43.6, "#career .copy", 0.4), stop(45.1, "#cubic", 0.36), stop(46.6, "#cubic", 0.74),
+    stop(48.2, "#sdk", 0.5), stop(49.9, "#gigachat4", 0.4), stop(51.7, "#gigachat4", 0.76),
+    stop(53, "#contact", 0.02), stop(54, "#contact", 0.16), stop(54.55, "#contact", 0.33),
+    stop(56.3, "#contact", 0.51), stop(58.5, "#contact", 0.68), stop(60, "#contact", 0.78),
   ];
 }
 
@@ -32,14 +33,14 @@ const icon = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" fil
 export function flight(getWorld: () => World | null, sound: HTMLButtonElement, english: boolean) {
   const t = (ru: string, en: string) => english ? en : ru;
   const chapters = [
-    [0, "top", "", t("Вершина", "Summit"), t("При обучении нейросеть ищет путь вниз, к меньшей ошибке.", "Training a neural network means finding a path downhill, towards a smaller error.")],
-    [5, "about", "valley", t("Долина", "Valley"), t("Высота каменных башен у тропы показывает результаты GigaChat в тестах.", "The stone towers beside the path show how GigaChat scored on benchmarks.")],
-    [16, "research", "salt", t("Солончак", "Salt flat"), t("Что выучит модель, если половина решений неверна?", "What will a model learn if half the solutions are wrong?")],
-    [24, "projects", "project-1", t("Дюны", "Dunes"), t("Каждый проект с открытым кодом стал скульптурой.", "Each open-source project became a sculpture.")],
-    [39, "media", "mosaic", t("Мозаика", "Mosaic"), t("Больше девяти тысяч плиток складываются в эмблему RoboFuture.", "Over nine thousand tiles come together to form the RoboFuture emblem.")],
-    [45, "best", "cinema", t("Кинотеатр", "Cinema"), t("Под открытым небом идут самые популярные доклады года.", "The most watched talks of the year play under the stars.")],
-    [51, "services", "camp", t("Лагерь", "Camp"), t("У костра можно обсудить идею нового агента.", "Meet by the fire to talk about building an agent together.")],
-    [56, "contact", "lake", t("Озеро", "Lake"), t("Отсюда видна вершина, где начался наш путь.", "Look back at the summit where we started.")],
+    [0, "top", "lake", t("Озеро", "Lake"), t("С берега видны огни тропы. Там, за облаками, наша вершина.", "Lights mark the trail from the lake. Our summit lies beyond the clouds.")],
+    [4.5, "about", "camp", t("Лагерь", "Base camp"), t("С 2006 года я делаю программы, с которыми можно разговаривать.", "Since 2006 I’ve been building software you can talk to.")],
+    [10, "best", "cinema", t("Кинотеатр", "Cinema"), t("В кинотеатре под открытым небом идут самые популярные доклады года.", "The most watched talks of the year play under the stars.")],
+    [15.5, "media", "mosaic", t("Мозаика", "Mosaic"), t("Больше девяти тысяч плиток складываются в эмблему RoboFuture.", "Over nine thousand tiles come together to form the RoboFuture emblem.")],
+    [21, "projects", "project-1", t("Дюны", "Dunes"), t("Солнце пишет заголовок на песке. Каждый проект стал скульптурой.", "Sunlight writes the title in the sand. Each project became a sculpture.")],
+    [34, "research", "salt", t("Солончак", "Salt flat"), t("Что выучит модель, если половина решений неверна?", "What will a model learn if half the solutions are wrong?")],
+    [42, "career", "valley", t("Тропа", "Trail"), t("От говорящей колонки Cubic до агентов GigaChat.", "From the Cubic smart speaker to GigaChat agents.")],
+    [54, "contact", "summit", t("Вершина", "Summit"), t("Вершина. 189 метров над озером.", "The summit. 189 metres above the lake.")],
   ] as const;
   const root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -48,7 +49,7 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
     `<button type="button" id="${id}" aria-label="${name}" title="${name}">${icon(d)}</button>`;
   const camera = t("Сохранить кадр", "Save frame");
   dialog.id = "flight";
-  dialog.setAttribute("aria-label", t("Полёт от вершины до озера", "Flight from summit to lake"));
+  dialog.setAttribute("aria-label", t("Восхождение от озера до вершины", "Climb from lake to summit"));
   dialog.innerHTML = `
     <div class="view"></div>
     <div class="deck">
@@ -114,15 +115,26 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
       prev.disabled = !index;
       next.disabled = index === chapters.length - 1;
       title.textContent = two(index + 1) + " / " + two(chapters.length) + "   " + name;
-      link.href = "#" + id;
-      link.querySelector("span")!.textContent = index ? document.querySelector(`#nav a[href="#${id}"]`)!.textContent : t("К началу", "Back to start");
+    }
+    const section = id === "about" && time >= 7.2 ? "services" : id;
+    if (link.hash !== "#" + section) {
+      link.href = "#" + section;
+      link.querySelector("span")!.textContent = index ? document.querySelector(`#nav a[href="#${section}"]`)!.textContent : t("К началу", "Back to start");
     }
     let text: string = line, stillFile: string = file;
-    if (live && time >= 11.6 && time < 16) text = t("В 2013 году мы научили этот куб поддерживать разговор.", "In 2013 we taught this cube to hold a conversation.");
-    if (live && time >= 19 && time < 24) text = t("Каждый шар — один процент вероятности. Оранжевые достались верному ответу.", "Each ball is one percent of the probability. Orange balls represent the correct answer.");
-    if (live && time >= 56 && !still.matches) text = t("Коснитесь неба над озером, чтобы увидеть звездопад.", "Touch the sky above the lake to send a shower of stars across it.");
-    if (time >= 30 && time < 39 && works.length) {
-      const work = works[Math.min(works.length - 1, Math.max(0, Math.round((time - 30.4) * (works.length - 1) / 7.2)))];
+    if (live && time < 4.5) text = t("Коснитесь неба над озером, чтобы увидеть звездопад.", "Touch the sky above the lake to send a shower of stars across it.");
+    if (time >= 7.2 && time < 10) text = t("У костра можно обсудить идею нового агента.", "Meet by the fire to talk about building an agent together.");
+    if (!live && time >= 21 && time < 25) text = t("Каждый проект с открытым кодом стал скульптурой.", "Each open-source project became a sculpture.");
+    if (live && time >= 38 && time < 42) text = t("Один шар — один процент вероятности. Оранжевые достались верному ответу.", "Each ball is one percent of the probability. Orange balls represent the correct answer.");
+    if (live && time >= 44.2 && time < 47.4) text = t("В 2013 году мы научили этот куб поддерживать разговор.", "In 2013 we taught this cube to hold a conversation.");
+    if (time >= 47.4 && time < 49.3) text = t("В 2023 году я запустил Python SDK для GigaChat.", "In 2023 I launched the Python SDK for GigaChat.");
+    if (time >= 49.3 && time < 53) text = t("Каменные башни показывают результаты GigaChat в тестах.", "The stone towers show GigaChat’s benchmark scores.");
+    if (time >= 54) {
+      stillFile = "summit-" + (english ? "en" : "ru");
+      if (time >= 57.5) text = t("Мы на вершине. Обсудим следующий проект?", "We made it to the summit. Shall we talk about your next project?");
+    }
+    if (time >= 25 && time < 34 && works.length) {
+      const work = works[Math.min(works.length - 1, Math.max(0, Math.round((time - 25.4) * (works.length - 1) / 7.2)))];
       text = work.querySelector("h3")!.textContent!;
       stillFile = work.id;
     }
@@ -139,7 +151,8 @@ export function flight(getWorld: () => World | null, sound: HTMLButtonElement, e
       live.direct(Math.max(0, from + u * (to - from)), time);
       if (!view.hidden) view.hidden = true;
     } else {
-      if (view.hidden !== !stillFile) view.hidden = !stillFile;
+      view.hidden = false;
+      if (innerWidth / innerHeight < 0.85 && (index === 0 || index === chapters.length - 1)) stillFile += "-tall";
       if (view.dataset.file !== stillFile) {
         view.dataset.file = stillFile;
         view.style.backgroundImage = stillFile ? `url(/scenes/${stillFile}.webp)` : "";

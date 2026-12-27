@@ -155,7 +155,7 @@ test("Local assets exist and the page stays light", async () => {
   assert.ok(total < 1200, `Assets weigh ${Math.round(total)} KiB`);
 });
 
-test("Every route gets the right summit before WebGL and every project has a fallback view", async () => {
+test("The ascent starts at the lake and ends on the summit in both languages", async () => {
   const still = async (name: string) => {
     const data = await asset("/scenes/" + name + ".webp");
     assert.equal(data.toString("ascii", 8, 12), "WEBP", name);
@@ -163,19 +163,31 @@ test("Every route gets the right summit before WebGL and every project has a fal
   };
   for (const path of PAGES) {
     const html = await readFile(base + path + "index.html", "utf8");
-    const lang = path.endsWith("/en/") ? "en" : "ru";
     const poster = html.match(/<picture id="poster">[^]*?<\/picture>/)?.[0];
-    assert.ok(poster?.includes(`srcset="/scenes/summit-${lang}-tall.webp"`));
-    assert.ok(poster?.includes(`src="/scenes/summit-${lang}.webp"`));
+    assert.ok(poster?.includes('srcset="/scenes/lake-tall.webp"'));
+    assert.ok(poster?.includes('src="/scenes/lake.webp"'));
     assert.ok(poster?.includes('fetchpriority="high"'));
-    for (const id of ["about", "projects", "research", "media", "best", "services", "contact"])
-      assert.ok(html.match(/<nav id="nav">[^]*?<\/nav>/)?.[0].includes(`href="#${id}"`));
+    const journey = Array.from(html.matchAll(/class="(?:hero )?scene"[^>]*data-scene="([^"]+)"/g), m => m[1]);
+    assert.deepEqual(journey, ["lake", "camp", "camp", "cinema", "monument", "dunes", "flat", "valley", "summit"]);
+    const stops = ["about", "services", "best", "media", "projects", "research", "career", "contact"];
+    const menu = html.match(/<nav id="nav">[^]*?<\/nav>/)?.[0] ?? "";
+    assert.deepEqual(Array.from(menu.matchAll(/href="#([^"]+)"/g), m => m[1]), stops);
+    let previous = -1;
+    for (const id of [...stops.slice(0, -1), "cubic", "sdk", "gigachat4", "contact"]) {
+      const here = html.indexOf('id="' + id + '"');
+      assert.ok(here > previous, id + " is missing or out of order");
+      previous = here;
+    }
+    assert.match(html, /<footer [^>]*id="contact" data-scene="summit">/);
+    assert.ok(html.includes(path.endsWith("/en/") ? "Start the climb" : "Начать подъём"));
   }
+  assert.ok(await still("lake") < 160);
+  assert.ok(await still("lake-tall") < 130);
   for (const lang of ["ru", "en"]) {
     assert.ok(await still("summit-" + lang) < 160);
     assert.ok(await still("summit-" + lang + "-tall") < 100);
   }
-  const names = ["valley", "salt", "mosaic", "cinema", "camp", "lake", ...portfolio.ru.projects.map(({ id }) => "project-" + id)];
+  const names = ["valley", "salt", "mosaic", "cinema", "camp", ...portfolio.ru.projects.map(({ id }) => "project-" + id)];
   const sizes = await Promise.all(names.map(still));
   assert.ok(sizes.reduce((sum, size) => sum + size, 0) < 500);
 });

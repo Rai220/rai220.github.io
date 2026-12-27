@@ -3,7 +3,7 @@ import type { View } from "../engine";
 import { FACE, Gallery, place } from "../gallery";
 import { Guide } from "../guide";
 import { run, spare, type Job } from "../idle";
-import { ceil, clamp, cos, damp, exp, floor, hypot, max, mix, PI, polar, random, sin, smooth, type V3 } from "../math";
+import { ceil, clamp, damp, exp, floor, hypot, max, mix, PI, polar, random, sin, smooth, type V3 } from "../math";
 import { picture } from "../picture";
 import { LINE } from "../places";
 import { Prints } from "../prints";
@@ -20,17 +20,10 @@ const NAMES = Array.from(document.querySelectorAll("[data-work] h3"), (title) =>
   work = (i: number, f = 0.5): Anchor => [`[data-work="${i}"]`, f],
   opening = (f: number): Anchor => ["#projects > .copy", f];
 
-/** Even speed with soft ends, so a long turn never whips round. */
-function glide(t: number) {
-  const a = 0.25, // share of the way spent on speeding up, and on slowing down
-    b = 0.45,
-    v = 1 / (1 - (a + b) / 2);
-  return t < a ? (v * t * t) / (2 * a) : t < 1 - b ? v * (t - a / 2) : 1 - (v * (1 - t) ** 2) / (2 * b);
-}
-/** The flight from the salt flat begins and ends at these moments of the page. */
-const TAKEOFF = opening(-0.96),
-  LANDING = opening(0.46),
-  LEAVING: [Anchor, Anchor] = [work(COUNT - 1, 0.75), ["#projects", 0.99]];
+/** Rise past the mosaic to the shadow of the flags, then follow the exhibits across the ridge. */
+const TAKEOFF = opening(-0.62),
+  LANDING = opening(0.35),
+  LEAVING: [Anchor, Anchor] = [work(COUNT - 1, 0.75), ["#projects", 0.97]];
 
 /** Small differences between the views of the works: metres to the right of the work, height of the eye. */
 const ANGLES = [[-0.5, 1.3], [0.3, 1.45], [-0.7, 1.15], [0.5, 1.4], [-0.3, 1.3], [0.6, 1.2], [-0.6, 1.05]];
@@ -67,7 +60,7 @@ export function dunes({ engine, english }: Kit): Scene {
     spread = (): Spread => ({ ...shape, cut: shape.cut as Spread["cut"], gap: gap(), width: gap() * shape.fill }),
     arrange = () => gallery.arrange(NAMES.map((_, i) => station(i)), Array.from(word, (_, n) => letter(n)), ground);
 
-  /** The gallery is a long way down the page: it is put together in small bites while the reader looks around above. */
+  /** Prepare the gallery while the reader is below the ridge. */
   function* assemble(): Job {
     signs(gl, NAMES);
     yield;
@@ -122,28 +115,17 @@ export function dunes({ engine, english }: Kit): Scene {
       shift: tall ? [-0.17, 0.34] : [0.27, -0.14],
     };
   };
-  /** High above the shaded brink. `turn` swings the camera around the gallery and away, up to half a circle. */
-  const above = (ratio: number, turn = 0): View => {
-    const tall = isTall(ratio),
-      near = 1 - turn / 0.92,
-      angle = -turn * PI,
-      side = [-sin(angle), -cos(angle)],
-      // Centred on the word, not on what throws it.
-      x = LINE[0] - 2.1 * near,
-      z = LINE[2] - 17 * near,
-      y = ground(LINE[0], LINE[2]),
-      far = (tall ? 122 : 76) - 17 * near + turn * (tall ? 150 : 120),
-      aim = ((tall ? 24 : 4) - 17) * near;
+  /** High above the shaded brink, looking at the word cast by the flags. */
+  const above = (ratio: number): View => {
+    const tall = isTall(ratio), x = LINE[0] - 2.1, z = LINE[2] - 17, y = ground(LINE[0], LINE[2]);
     return {
-      eye: [x + side[0] * far, y + (tall ? 90 : 30) + turn * (tall ? -20 : 12), z + side[1] * far],
-      at: [x + side[0] * aim, y, z + side[1] * aim],
-      // The word needs its width; low windows get a higher picture, to leave the words their shade.
+      eye: [x, y + (tall ? 90 : 30), z - (tall ? 105 : 59)],
+      at: [x, y, z + (tall ? -7 : 13)],
       fov: (2 * Math.atan(tall ? 0.228 / clamp(ratio, 0.4, 0.49) : 0.746 / clamp(ratio, 1, 1.6)) * 180) / PI,
-      shift: [0, near * (tall ? 1.8 - 2 * fold() : 0.05 + 0.15 * smooth(1.85, 2.15, ratio))],
+      shift: [0, tall ? 1.8 - 2 * fold() : 0.05 + 0.15 * smooth(1.85, 2.15, ratio)],
     };
   };
-  const turn = (flight: number) => 0.92 * (1 - glide(flight)),
-    knot = (at: Anchor, v: View, more: Partial<Knot>): Knot => ({ at, ...look(v.eye, v.at, 180), fov: v.fov, shift: v.shift, mood: 3, ...more });
+  const knot = (at: Anchor, v: View, more: Partial<Knot>): Knot => ({ at, ...look(v.eye, v.at, 180), fov: v.fov, shift: v.shift, mood: 3, ...more });
 
   /**
    * In the opening the reader holds the sun. A move of the pointer drags the light along, the word
@@ -157,8 +139,8 @@ export function dunes({ engine, english }: Kit): Scene {
   };
 
   return {
-    from: ["#research", 0.8],
-    to: ["#media", 0],
+    from: ["#media .copy", 1],
+    to: ["#research", 0.05],
     layout(ratio) {
       shape = isTall(ratio) ? TALL : WIDE;
       if (!sails.made) return;
@@ -168,12 +150,12 @@ export function dunes({ engine, english }: Kit): Scene {
     knots(ratio) {
       const veil = isTall(ratio) ? -0.65 : -0.78;
       return [
-        // Straight on after the salt flat. From there camera() leads the turn.
-        ...[[0.25, 2.6], [0.5, 2.72], [0.75, 2.86]].map(([q, mood]) => knot(opening(TAKEOFF[1] + (LANDING[1] - TAKEOFF[1]) * q), { eye: [22, 95, -856], at: [22, 83, -906], fov: lens(50, ratio) }, { mood, yaw: 0 })),
         knot(LANDING, above(ratio), { rest: true }),
         knot(opening(0.64), above(ratio), { rest: true }),
         knot(work(0), beside(0, ratio), { veil }),
-        knot(work(COUNT - 1), beside(COUNT - 1, ratio), { mood: 3.12, veil }),
+        knot(work(COUNT - 1), beside(COUNT - 1, ratio), { mood: 3, veil }),
+        { at: ["#projects", 0.97], ...look([-24, 56, -1141], [-25, 46, -930], 180), fov: lens(45, ratio), mood: 2.78 },
+        { at: ["#projects", 1], ...look([-30, 88, -976], [-31, 46, -790], 180), fov: lens(46, ratio), mood: 2.52 },
       ];
     },
     enter() {
@@ -198,10 +180,8 @@ export function dunes({ engine, english }: Kit): Scene {
     },
     ready: () => sails.ready() && dust.ready(),
     camera({ through, view, ratio }) {
-      // From the salt flat: a wide turn around the gallery, which stays in view all the time.
       const flight = through(TAKEOFF, LANDING);
-      if (flight <= 0) return view;
-      if (flight < 1) return mixView(view, above(ratio, turn(flight)), smooth(0, 0.25, flight));
+      if (flight < 1) return view;
       const down = smooth(0, 1, through(opening(0.64), work(0, 0.42))),
         away = smooth(0, 1, through(...LEAVING));
       let i = 0;
@@ -251,7 +231,7 @@ export function dunes({ engine, english }: Kit): Scene {
       engine.calm = tall ? 0.88 * down * (1 - away) : 0;
 
       // He is there as long as anybody could make him out: a few pixels tall when the lens is still over the salt.
-      if (flight > 0 && away < 0.86) {
+      if (through(opening(0), LANDING) > 0 && away < 0.86) {
         // After a jump through the page he is found at his place.
         if (moved > 6) guide.dismiss();
         guide.update(robot, {

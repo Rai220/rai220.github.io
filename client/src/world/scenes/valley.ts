@@ -7,37 +7,32 @@ import { F } from "../glsl";
 import { spare, type Job } from "../idle";
 import { abs, add, clamp, damp, hypot, max, min, mix, mix3, PI, polar, sign, sin, smooth, type V3 } from "../math";
 import { Meadow, type Pile } from "../meadow";
-import { DECK, FLAT, WALK } from "../places";
+import { DECK, WALK } from "../places";
 import { mixView, type Anchor, type Knot } from "../rail";
 import { forward, heading, path, right, turnTo } from "../rig";
 import { isTall, LEAVES, lens, look, type Kit, type Now, type Scene } from "../scene";
 import { Waters } from "../waters";
 
-/** Metres along the footpath: where he is met, where he stops at the stacks of stones, and where he listens to the speaker. */
-const START = 15,
-  SCORES = 41,
+/** Metres from the pass. On the climb, every step brings him closer to zero. */
+const START = 74,
   SPEAKER = 63,
-  /** Seconds he stays with a milestone. Then he goes ahead to the next, so that he is there before the reader. */
-  PATIENCE = 11,
-  /** His way through the page. Between two places he walks as fast as the reader scrolls, or as fast as he can. */
+  SDK = 52,
+  SCORES = 41,
+  PASS = 25,
+  /** Metres along the trail as the reader passes each landmark. The level stretches are rests. */
   WAY: [at: Anchor, s: number][] = [
-    [[".hero", 1.25], START],
-    [["#about .copy", 0.5], 27],
-    [["#gigachat4", 0.3], SCORES],
-    [["#gigachat4", 0.8], SCORES],
-    [["#sdk", 0.5], 52],
-    [["#cubic", 0.3], SPEAKER],
-    [["#edge", 0.6], SPEAKER],
-    [["#edge", 0.9], SPEAKER + 3],
+    [LEAVES[1], START],
+    [["#career .copy", 0.5], 69],
+    [["#cubic", 0.28], SPEAKER],
+    [["#cubic", 0.77], SPEAKER],
+    [["#sdk", 0.3], SDK],
+    [["#sdk", 0.72], SDK],
+    [["#gigachat4", 0.26], SCORES],
+    [["#gigachat4", 0.78], SCORES],
+    [["#contact", 0.18], PASS],
   ],
-  /** So many metres he may fall behind the reader before the lens goes on without him. */
-  LEASH = 20,
   /** Nothing grows beside the path further down than this. */
   END = -430;
-/** The lens behind his shoulder: metres back, to the left and up, then its direction against the path in degrees. */
-type Place = [back: number, left: number, up: number, turn: number, pitch: number];
-const WIDE: Place = [4.9, 1, 1.35, 5.5, -7],
-  TALL: Place = [5.4, 0.6, 1.5, 4, -7];
 
 /** The scores of the new model as stacks of stones, each next to the one of the old model. His height is a hundred per cent. */
 const FULL = 1.76,
@@ -54,14 +49,14 @@ const LOOKS: Record<Stop, Record<"wide" | "tall", Post>> = {
     wide: { s: SCORES - 10.8, q: -1.9, up: 1.45, turn: -1, pitch: -4, fov: 36, shift: [0.37, -0.02] },
     tall: { s: SCORES - 12.4, q: -1.9, up: 1.7, turn: 0, pitch: -5, fov: 44, shift: [-0.03, 0.4] },
   },
-  // The stacks are behind the lens by now, he comes past it.
+  // Between the speaker and the stacks we meet him coming up out of the valley.
   sdk: {
-    wide: { s: 48, q: -1, up: 1.4, turn: 5.5, pitch: -7, fov: 38, shift: [0.32, 0] },
-    tall: { s: 47.4, q: -0.7, up: 1.5, turn: 4, pitch: -7, fov: 50, shift: [0, 0.42] },
+    wide: { s: SDK - 5, q: -1, up: 1.48, turn: 6, pitch: -12, fov: 38, shift: [0.32, 0] },
+    tall: { s: SDK - 4.6, q: -0.7, up: 1.5, turn: 4, pitch: -7, fov: 50, shift: [0, 0.42] },
   },
   speaker: {
-    wide: { s: SPEAKER - 2.75, q: -0.8, up: 1.42, turn: 1, pitch: -3, fov: 34, shift: [0.1, 0] },
-    tall: { s: SPEAKER - 3.1, q: -0.8, up: 1.42, turn: 8, pitch: -3, fov: 42, shift: [0, 0.5] },
+    wide: { s: SPEAKER - 2.92, q: -0.8, up: 1.42, turn: 1, pitch: -7, fov: 34, shift: [0.1, 0] },
+    tall: { s: SPEAKER - 3.4, q: -0.8, up: 1.42, turn: 8.5, pitch: -5, fov: 42, shift: [0, 0.5] },
   },
 };
 
@@ -75,11 +70,12 @@ export function valley({ engine }: Kit): Scene {
     cubic = new Cubic(engine.cast),
     birds = new Birds(engine.gl, [-116, 149, -300]),
     waters = new Waters(engine.gl, land),
-    cumulus = engine.clouds.bank(heaps()),
+    // A second bank, beyond the high pass, is seen over his shoulder on the climb.
+    cumulus = engine.clouds.bank(heaps().flatMap((p) => [p, { ...p, at: [p.at[0], p.at[1], -375 - p.at[2]] as V3, flip: !p.flip }])),
     curtain = engine.clouds.bank(belly()),
     wind: V3 = [2.2, 0.3, 2.4];
   walker.onStep = (x, _, z, yaw) => meadow.print(x, z, yaw);
-  // The meadow is planted bit by bit while the visitor still looks at the summit.
+  // The meadow grows in the time it takes the visitor to reach the slope.
   spare(
     (function* (): Job {
       while (!meadow.tend(5)) yield;
@@ -106,13 +102,13 @@ export function valley({ engine }: Kit): Scene {
     asked = 0,
     /** Share of the width the words of the milestones take. */
     room = 0.4,
-    /** The next milestone, when he has set out for it before the reader. */
-    ahead = 0,
-    stays = 0;
+    target = START,
+    /** On phones the pictures rise and give way to the words when the latter reach mid-screen. */
+    captions: { in: Anchor; top: Anchor; end: Anchor; out: Anchor; lift: number }[] = [],
+    reading = 0;
 
   const goal = ({ through, still }: Now) => {
     let s = WAY[0][1];
-    if (ahead) return ahead;
     // In a world at rest he is always at one of his places, never on the way to it.
     for (let i = 1; i < WAY.length; i++) s += (WAY[i][1] - WAY[i - 1][1]) * (still ? +(through(WAY[i - 1][0], WAY[i][0]) > 0.5) : through(WAY[i - 1][0], WAY[i][0]));
     return s;
@@ -132,14 +128,17 @@ export function valley({ engine }: Kit): Scene {
       eye: V3 = [x, ground(x, z) + up, z];
     return { eye, at: add(eye, polar((-track(s).yaw * 180) / PI + turn, pitch), 50), fov: lens(fov, ratio), shift: [shift[0] + aside * words, shift[1]] as [number, number] };
   };
-  const behind = (s: number, [back, left, up, turn, pitch]: Place) => {
-    const p = track(s),
-      f = forward(p.yaw),
-      r = right(p.yaw),
-      x = p.x - f[0] * back - r[0] * left,
-      z = p.z - f[2] * back - r[2] * left;
-    return { eye: [x, ground(x, z) + up, z] as V3, yaw: (-p.yaw * 180) / PI + turn, pitch };
-  };
+  /** A moving boom, starting behind his shoulder and swinging round the mountainside to face him. */
+  function shoulder(s: number, sweep: number, tall: boolean) {
+    const { x, z, yaw } = track(s),
+      d = tall ? 5.4 : 4.9,
+      azimuth = -yaw * 180 / PI + mix(188, 12, sweep),
+      away = polar(azimuth, 0),
+      X = x - d * away[0], Z = z - d * away[2],
+      height = max(ground(X, Z) + 0.95, ground(x, z) + 1.38 + 2.35 * sin(PI * sweep)),
+      eye: V3 = [X, height, Z];
+    return look(eye, [x, ground(x, z) + 0.93, z], 110);
+  }
 
   /** What he looks at and does with his free hand. Returns the direction he should stand in, if any. */
   function live({ dt, time, still, view: { eye } }: Now): number | null {
@@ -158,21 +157,21 @@ export function valley({ engine }: Kit): Scene {
       if (!walker.standing || abs(turnTo(walker.heading, turn)) > 0.45) hail = min(hail, 0.9);
       greets = hail > 0.55 && hail < 3.3 ? 1 : 0;
       if (hail > 4) hail = -1;
-    } else if (walker.standing && abs(walker.s - SCORES) < 1) {
+    } else if (abs(target - SCORES) < 0.5 && abs(walker.s - SCORES) < 0.45) {
       // He goes over the stacks from left to right, tall as he is himself, and glances at the reader in between.
       const t = still ? 5 : (walker.rest * 0.28) % 5,
         { s, q, tall } = PILES[min(3, Math.floor(t)) * 2 + 1] ?? TABLE,
         [x, z] = off(s, q);
       look = t < 4 ? [x, ground(x, z) + tall * 0.8, z] : eye;
-      turn = track(walker.s).yaw + 0.75;
-    } else if (walker.standing && abs(walker.s - SPEAKER) < 1) {
+      turn = track(walker.s).yaw + PI - 0.87;
+    } else if (abs(target - SPEAKER) < 0.5 && abs(walker.s - SPEAKER) < 0.45) {
       // He listens to it, and nods.
       look = add(cubic.at, [0, still ? 0 : 0.12 * smooth(0.6, 1, sin(time * 1.3)) * sin(time * 5), 0]);
       turn = heading(cubic.at[0] - at[0], cubic.at[2] - at[2]);
     } else if (!still && walker.standing && walker.rest > 1.4) {
       // At rest he takes in the valley with a hand over his eyes, follows the birds, looks for the next step.
       const t = (walker.rest - 1.4) % 15;
-      look = t < 9 ? [mix(-190, 210, smooth(3, 8.4, t)), 60, -720] : t < 12.5 ? birds.at : ahead(4, 1.6, -0.4);
+      look = t < 9 ? ahead(18, mix(-8, 8, smooth(3, 8.4, t)), 5.5) : t < 12.5 ? birds.at : ahead(4, 1.6, 0.25);
       visor = t > 2.2 && t < 8.6 ? 1 : 0;
     }
     // In a world at rest he has always looked there.
@@ -182,9 +181,6 @@ export function valley({ engine }: Kit): Scene {
     twist = damp(twist, hail >= 0 ? clamp(turnTo(walker.heading, caller), -0.4, 0.4) : 0, 4, dt);
     return turn;
   }
-
-  /** From here on he stands on the salt. */
-  const gone = ({ through }: Now) => through(...LEAVES) > 0;
 
   /** Whether anything of him, or of the shadow he throws, would be in the picture if he stood at this point. */
   function shows([x, y, z]: V3) {
@@ -201,61 +197,60 @@ export function valley({ engine }: Kit): Scene {
   /** Brings him closer to his place while nobody is looking: to the nearest point where he cannot be seen either. */
   function hurry(goal: number) {
     if (shows(walker.at)) return;
-    for (let s = goal - 3; s > 0 && abs(goal - walker.s) > goal - s + 1; s -= 0.5) {
-      const { x, z } = track(s);
-      if (!shows([x, ground(x, z), z])) return walker.place(s);
+    const side = sign(walker.s - goal);
+    for (let d = 2.4; d < abs(walker.s - goal) - 1; d += 0.5) {
+      const s = goal + d * side, { x, z } = track(s);
+      if (!shows([x, ground(x, z), z])) return walker.place(s, -1);
     }
   }
 
   return {
-    from: [".hero", 1.2],
-    // He leaves earlier, but the clouds he walked under stay until the lens looks down on the salt.
-    to: [".play", 0.2],
+    from: [".play", 0.6],
+    to: ["#contact", 0.28],
     knots(ratio) {
       room = document.querySelector(".mark")!.getBoundingClientRect().right / innerWidth;
+      // Measure real lines, since a heading can be anywhere from one to four lines on a small screen.
+      if (isTall(ratio)) {
+        const height = engine.canvas.clientHeight || innerHeight;
+        captions = ["#career .copy", "#cubic", "#sdk", "#gigachat4"].map((id, i) => {
+          const el = document.querySelector(id)!,
+            box = el.getBoundingClientRect(),
+            top = el.firstElementChild!.getBoundingClientRect().top,
+            bottom = el.lastElementChild!.getBoundingClientRect().bottom,
+            at = (point: number, down: number): Anchor => [id, (point - box.top + (0.5 - down) * height) / box.height];
+          return { in: at(top, 0.57), top: at(top, 0.06), end: at(bottom, 0.16), out: at(bottom, -0.09), lift: [0.11, 0.36, 0.28, 0.4][i] };
+        });
+      }
       const tall = isTall(ratio),
-        at = (t: number, place: Place) => behind(mix(START, SPEAKER + 3, t), place),
-        far: V3 = tall ? [-128, 121, -262] : [-120, 118, -280],
         fov = lens(tall ? 50 : 38, ratio),
-        // Sinking out of the cloud: the ground clears first, the sky last.
-        reveal: Knot[] = [
-          { at: [".hero", 1.31], ...look([-161, DECK + 2.4, -171], far), fov: lens(46, ratio), mood: 0.95, white: 1 },
-          { at: [".hero", 1.43], ...look([-168, DECK - 4.4, -178], far), fov: lens(46, ratio), mood: 1, white: 1 },
-          { at: [".hero", 1.6], ...look([-169, DECK - 5.2, -180], tall ? [-123, 121, -262] : [-119, 118, -280]), fov: lens(46, ratio), mood: 1 },
-        ],
-        // Up over his head, then out over the edge towards the salt.
-        leave: Knot[] = [
-          { at: ["#edge", 0.87], ...at(1, [3.4, 0.8, 4.8, 3, -13]), fov: lens(42, ratio), shift: tall ? [0, -0.1] : [0.12, 0], mood: 1.3 },
-          { at: ["#edge", 1], eye: [-108, 129, -322], yaw: 12, pitch: -12, fov: lens(44, ratio), mood: 1.6, veil: 0.06 },
-        ];
-      if (tall)
-        // Words start below him and pass him on their way up, so he sinks in the frame meanwhile.
-        return [
-          ...reveal,
-          { at: ["#about .copy", -0.2], ...behind(22, [5.8, 0.7, 1.8, 4, -8]), fov, shift: [0, 0.36], mood: 1, veil: 0.05 },
-          { at: ["#about .copy", 0.4], ...behind(27, TALL), fov, shift: [0, 0.42], mood: 1, veil: 0.26, rest: true },
-          { at: ["#gigachat4", 0.5], ...behind(SCORES, TALL), fov, shift: [0, 0.3], mood: 1.02, veil: 0.32 },
-          { at: ["#sdk", 0.5], ...behind(52, TALL), fov, shift: [0, 0.4], mood: 1.05, veil: 0.36, rest: true },
-          { at: ["#cubic", 0.6], ...behind(SPEAKER, TALL), fov, shift: [0, 0.3], mood: 1.1, veil: 0.24 },
-          ...leave,
-        ];
-      // The words end about here; in small windows they need more of the width, so he moves over.
-      const words = document.querySelector("#about .copy")!.getBoundingClientRect().right / innerWidth,
-        shift: [number, number] = [0.3 + clamp(2 * words - 1.3, 0, 0.32), 0];
+        shift: [number, number] = tall ? [0, 0.42] : [0.4 + clamp(room - 0.4, 0, 0.14), 0],
+        far: V3 = tall ? [-128, 121, -262] : [-120, 118, -280],
+        close = (at: Anchor, s: number, mood: number, veil: number): Knot => ({
+          at, ...shoulder(s, 1, tall), fov, shift, mood, veil, rest: true,
+        });
       return [
-        ...reveal,
-        { at: ["#about .copy", 0.5], ...behind(27, WIDE), fov, shift, mood: 1, rest: true },
-        { at: ["#gigachat4", 0.5], ...behind(SCORES, WIDE), fov, shift, mood: 1.02, veil: 0.12 },
-        { at: ["#sdk", 0.5], ...behind(52, WIDE), fov, shift, mood: 1.05, rest: true },
-        { at: ["#cubic", 0.6], ...behind(SPEAKER, WIDE), fov, shift, mood: 1.1, veil: 0.06 },
-        ...leave,
+        // Leave the salt below, bank over the foothills and pick up the trail from behind.
+        { at: ["#edge", 0], eye: [-108, 129, -322], yaw: 12, pitch: -12, fov: lens(44, ratio), mood: 1.6, veil: 0.06 },
+        { at: ["#edge", 0.29], ...look([-150, 137, -285], [-102, 110, -317]), fov: lens(51, ratio), roll: 5, mood: 1.35 },
+        { at: ["#edge", 0.59], ...look([-158, 135, -269], [-140, 124, -242]), fov: lens(48, ratio), mood: 1.2, veil: 0.13 },
+        { at: ["#edge", 0.84], ...shoulder(72, 0, tall), fov, shift, mood: 1.15, veil: 0.3 },
+        { at: ["#career .copy", 0.4], ...shoulder(69, 0, tall), fov, shift, mood: 1.12, veil: 0.34, rest: true },
+        close(["#cubic", 0.5], SPEAKER, 1.1, 0.06),
+        close(["#sdk", 0.5], SDK, 1.05, 0.14),
+        close(["#gigachat4", 0.5], SCORES, 1.02, 0.12),
+        // The last pull back lifts us above the snow line and into the belly of the cloud.
+        { at: ["#contact", 0.01], ...look([-158, 134, -203], [-152, 130, -224]), fov, shift, mood: 1, veil: 0.18 },
+        { at: ["#contact", 0.12], ...look([-161, 139, -195], far), fov: lens(46, ratio), mood: 1 },
+        { at: ["#contact", 0.18], ...look([-169, DECK - 5.2, -180], far), fov: lens(46, ratio), mood: 1, white: 0.32 },
+        { at: ["#contact", 0.21], ...look([-168, DECK - 4.4, -178], far), fov: lens(46, ratio), mood: 1, white: 1 },
+        { at: ["#contact", 0.255], ...look([-161, DECK + 2.4, -171], far), fov: lens(46, ratio), mood: 0.95, white: 1 },
       ];
     },
     enter() {
       meadow.tend(Infinity);
       // The speaker stands on its table and turns its face to where the lens will be.
       const [x, z] = off(TABLE.s, TABLE.q),
-        [a, b] = off(SPEAKER - 2.75, -0.8);
+        [a, b] = off(LOOKS.speaker.wide.s, LOOKS.speaker.wide.q);
       cubic.place([x, ground(x, z) + TABLE.tall - 0.012, z], Math.atan2(a - x, b - z) + 0.3);
       cubic.show(true);
       engine.solids.push(meadow.draw, birds.draw);
@@ -273,53 +268,54 @@ export function valley({ engine }: Kit): Scene {
       hail = -1;
     },
     camera(now) {
-      if (gone(now)) return now.view;
+      if (!now.through(...LEAVES)) return now.view;
       const { view, through, time, dt, ratio, pointer, still } = now,
-        at = (a: Anchor, b: Anchor) => through(a, b) > 0 && through(a, b) < 1,
-        next = still ? 0 : at(["#gigachat4", 0.32], ["#gigachat4", 0.8]) ? 52 : at(["#sdk", 0.35], ["#sdk", 0.8]) ? SPEAKER : 0;
-      // The clock starts when he has got here, not when the reader has.
-      stays = !next ? 0 : stays > PATIENCE || (walker.standing && next - walker.s > 8) ? stays + dt : stays;
-      ahead = stays > PATIENCE ? next : 0;
-      const s = goal(now);
-      // Without motion he does not walk from one place to the next either: he is there.
+        tall = isTall(ratio),
+        s = target = goal(now);
       if (!here || (still && abs(walker.s - s) > 0.5)) {
-        // The reader comes from elsewhere in the page: he has only a few steps left to go.
-        walker.place(still ? s : max(2, s - 3));
-        // One picture may be all there is, so he has to have settled on his feet before it.
+        // Arriving from another part of the page we catch the last steps of the climb.
+        walker.place(still ? s : s + 1.35, -1);
         for (let i = 0; still && i < 60; i++) walker.stance(1 / 30, time);
         meadow.forget();
-        gaze = [FLAT[0], 60, FLAT[2]];
+        gaze = [-160, 138, -180];
         seen = walker.along;
         loose = false;
         grip = pull = 1;
         here = true;
       }
-      // Whoever reads faster than he walks leaves him behind. The lens passes him, and once the reader
-      // stops he comes along from behind it, walks into the picture and is taken hold of again.
-      const late = s - walker.along;
-      if (late > (through(["#edge", 0.8], ["#edge", 0.81]) ? 3 : LEASH) || late < -5) loose = true;
-      else if (abs(late) < 2.5) loose = false;
+      // A visitor can overtake him. Let go gently and pick up his pace when he catches up.
+      const late = abs(s - walker.along);
+      if (late > 6) loose = true;
+      else if (late < 2.5) loose = false;
       pull = damp(pull, loose ? 0 : 1, 4, dt);
       grip = damp(grip, pull, 4, dt);
       seen = damp(seen, walker.along, 3, dt);
-      // The rail only knows the page; near him the lens goes by where he really is.
-      const near = smooth(0, 1, through([".hero", 1.6], ["#about .copy", -0.2])) * (1 - smooth(0, 1, through(["#edge", 0.76], ["#edge", 0.88]))),
-        k = behind(mix(s, seen, grip), isTall(ratio) ? TALL : WIDE),
-        // A small step aside with the pointer shows how far away the valley is.
+      const near = smooth(0, 1, through(["#edge", 0.58], ["#edge", 0.84])),
+        sweep = smooth(0, 1, through(["#career .copy", 0.6], ["#cubic", 0.21])),
+        k = shoulder(mix(s, seen, grip), sweep, tall),
         eye = add(add(k.eye, right((-k.yaw * PI) / 180), pointer[0] * 0.22), [0, pointer[1] * 0.1, 0]),
         follow = mixView(view, { ...view, eye, at: add(eye, polar(k.yaw, k.pitch), 50) }, near),
-        // At every milestone the lens stops by the wayside, and he walks into the picture.
-        first = smooth(0, 1, through(["#about .copy", 0.9], ["#gigachat4", 0.26])),
-        second = smooth(0, 1, through(["#gigachat4", 0.84], ["#sdk", 0.26])),
-        third = smooth(0, 1, through(["#sdk", 0.8], ["#cubic", 0.26])),
-        free = smooth(0, 1, through(["#edge", 0.62], ["#edge", 0.82])),
+        // At each landmark the camera settles independently so we can inspect it while he approaches.
+        first = smooth(0, 1, through(["#cubic", 0.05], ["#cubic", 0.29])),
+        second = smooth(0, 1, through(["#cubic", 0.8], ["#sdk", 0.27])),
+        third = smooth(0, 1, through(["#sdk", 0.78], ["#gigachat4", 0.24])),
+        free = smooth(0, 1, through(["#gigachat4", 0.8], ["#contact", 0.06])),
         held = (at: Stop) => ({ ...view, ...post(at, ratio) }),
-        shot = mixView(mixView(mixView(mixView(follow, held("scores"), first), held("sdk"), second), held("speaker"), third), follow, free);
-      // Between two milestones it rises over the stacks instead of flying through them.
-      const rise = 1.2 * (sin(PI * first) + sin(PI * second)) * (1 - free);
+        shot = mixView(mixView(mixView(mixView(follow, held("speaker"), first), held("sdk"), second), held("scores"), third), view, free);
+      const rise = 0.75 * (sin(PI * second) + sin(PI * third));
       shot.eye = add(shot.eye, [0, rise, 0]);
       shot.at = add(shot.at, [0, rise, 0]);
-      if (near * grip < 0.1 || (first > 0.95 && free < 0.05)) {
+      // On a phone each object climbs with its caption, keeping the face and the flags in clear sky.
+      if (tall && shot.shift) {
+        reading = 0;
+        for (const caption of captions) {
+          const rise = through(caption.in, caption.top),
+            hold = 1 - smooth(0, 1, through(caption.end, caption.out));
+          reading = max(reading, smooth(0, 0.86, rise) * hold);
+          shot.shift[1] += caption.lift * smooth(0, 0.64, rise) * hold;
+        }
+      }
+      if (!still && late > 3.5 && (near * grip < 0.1 || first > 0.95)) {
         engine.aim(shot);
         hurry(s);
       }
@@ -336,39 +332,43 @@ export function valley({ engine }: Kit): Scene {
       birds.fly(time);
       cubic.update(time, dt, still);
       // On a phone the words run over the picture: the lower part of it steps back while one reads.
-      if (isTall(ratio)) {
-        const stops: [string, number, number, number, number][] = [
-          ["#about .copy", -0.1, 0.3, 1, 1.5],
-          ["#gigachat4", 0.28, 0.46, 0.94, 1.04],
-          ["#sdk", 0.42, 0.6, 0.94, 1.04],
-          ["#cubic", 0.42, 0.6, 0.94, 1.04],
-        ];
-        const reading = max(...stops.map(([id, a, b, c, d]) => smooth(0, 1, through([id, a], [id, b])) * (1 - smooth(0, 1, through([id, c], [id, d])))));
-        engine.veil[0] = mix(engine.veil[0], 0.35, reading);
-        engine.veil[1] = mix(0.62, 0.92, reading);
+      if (isTall(ratio) && through(...LEAVES)) {
+        engine.veil[0] = mix(engine.veil[0], 0.58, reading);
+        engine.veil[1] = mix(0.62, 1.57, reading * reading);
       }
       // It answers with a phrase of glass bells.
       if (asked > 0 && (asked -= dt) % 0.32 < dt) sound?.chime(3 + Math.floor(Math.random() * 14), engine.project(cubic.at)[0]);
       // Everything beside the path from a little behind the lens to well ahead of it.
       const lens = beside(view.eye[0], view.eye[2])[1],
-        from = max(min(seen - 9, walker.along - 9, lens - 4), lens - 10);
+        from = lens - mix(50, 6, smooth(-0.9, 0.2, (view.eye[2] - view.at[2]) / 50));
       meadow.view = [from, from + 60];
       meadow.thick = engine.quality;
 
       // Clouds take minutes to cross the sky, their shadows slide over the slopes. He is met in full sun.
       calm = still;
       stay = still ? 0 : stay + dt;
-      const far = through(["#edge", 0.98], ["#edge", 1.16]);
+      const far = 1 - through([".play", 0.82], ["#edge", 0.1]);
       engine.overcast = 0.56 * smooth(3, 16, stay) * (1 - far);
       waters.fade = 1 - far;
       // Billows hide how flat the underside of the fog is, and thin out above him when the lens has left it.
-      const over = 1 - smooth(0, 1, through([".hero", 1.5], [".hero", 1.85]));
+      const over = smooth(0, 1, through(["#contact", 0.03], ["#contact", 0.19]));
       if (over > 0) engine.banks.push({ bank: curtain, opacity: over });
 
-      if (gone(now)) return void meadow.walker.fill(0);
-      const turn = live(now);
-      walker.step(dt, hail < 0 ? goal(now) : walker.s, turn);
-      const pose = walker.stance(dt, time);
+      if (!through(...LEAVES)) return void meadow.walker.fill(0);
+      // Skimming a chapter speeds up the climb too. Advance the gait in small steps so each boot
+      // still plants on the slope, even in the film where this stretch takes only a few seconds.
+      const turn = live(now),
+        destination = hail < 0 ? target : walker.s,
+        distance = abs(target - walker.along),
+        travel = dt * (still || hail >= 0 ? 1 : 1 + min(now.flight === undefined ? 3.5 : 7, max(0, distance - 0.7) * 1.15)),
+        steps = max(1, Math.ceil(travel * 24)),
+        h = travel / steps;
+      for (let i = 1; i < steps; i++) {
+        walker.step(h, destination, turn);
+        walker.stance(h, time);
+      }
+      walker.step(h, destination, turn);
+      const pose = walker.stance(h, time);
       pose.look = gaze;
       pose.wave = wave;
       pose.shade = shade;

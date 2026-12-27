@@ -6,17 +6,24 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 
-const folder = "client/public/scenes";
+const folder = process.env.SCENES_DIR || "client/public/scenes";
+const base = process.env.SITE_URL || "http://localhost:5000";
 await mkdir(folder, { recursive: true });
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ["--enable-unsafe-swiftshader"] });
 // Render beyond the edges of the reference compositions in summit/picture.ts.
-// The crop in style.css then follows the live lens at different aspect ratios.
+// The crop in stills.css then follows the live lens at different aspect ratios.
 async function poster(lang, tall) {
   const [width, height, sharp] = tall ? [640, 1070, 1.65] : [2020, 1500, 1];
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "no-preference" });
   const route = lang === "en" ? "/demo/en/" : "/demo/";
-  await page.goto(`http://localhost:5000${route}?t=4.8&sharp=${sharp}`);
+  await page.goto(`${base}${route}?t=4.8&sharp=${sharp}#contact`);
   await page.waitForSelector("html.live", { timeout: 75000 });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
   const src = await page.evaluate((tall) => {
     const { engine, play } = window.world;
     engine.before.push((view) => {
@@ -31,23 +38,37 @@ async function poster(lang, tall) {
   await page.close();
   return [`summit-${lang}${tall ? "-tall" : ""}`, Buffer.from(src.split(",")[1], "base64")];
 }
+// The waterline and the head of the climber stay at the same relative heights.
+// The titles are HTML, so a single view serves both languages.
+async function lake(tall) {
+  const [width, height, sharp] = tall ? [460, 900, 2] : [1728, 972, 1];
+  const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "no-preference" });
+  await page.goto(`${base}/demo/?t=5.2&sharp=${sharp}`);
+  await page.waitForSelector("html.live", { timeout: 75000 });
+  const src = await page.evaluate(() => {
+    const { play, engine } = window.world;
+    play(1 / 60);
+    return engine.canvas.toDataURL("image/webp", 0.84);
+  });
+  await page.close();
+  return [tall ? "lake-tall" : "lake", Buffer.from(src.split(",")[1], "base64")];
+}
 try {
+  const frames = [await lake(false), await lake(true)];
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  await page.goto("http://localhost:5000/demo/?t=6&sharp=1.5");
+  await page.goto(base + "/demo/?t=6&sharp=1.5");
   await page.waitForSelector("html.live", { timeout: 75000 });
   await page.evaluate(() => document.fonts.ready);
   const projects = await page.locator(".work").evaluateAll((items) => items.map((el) => el.id));
   // As in rail.ts, the fraction is where the middle of the frame crosses the element.
   const shots = [
-    ["valley", "#gigachat4", 0.5],
-    ["salt", "#research .copy", 0.35],
-    ...projects.map((id) => [id, "#" + id, 0.5]),
-    ["mosaic", "#media .copy", 0.14],
-    ["cinema", "#best .copy", 0.06],
     ["camp", "#services", 0.4],
-    ["lake", "#contact", 0.43],
+    ["cinema", "#best .copy", 0.36],
+    ["mosaic", "#media .copy", 0.24],
+    ...projects.map((id) => [id, "#" + id, 0.5]),
+    ["salt", "#research .copy", 0.35],
+    ["valley", "#gigachat4", 0.5],
   ];
-  const frames = [];
   for (const [name, selector, fraction] of shots) {
     const url = await page.evaluate(async ({ name, selector, fraction }) => {
       const { top, height } = document.querySelector(selector).getBoundingClientRect();

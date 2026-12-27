@@ -128,6 +128,17 @@ void main() {
     // Crests lean towards gold, folds towards red, as silk does.
     c = unshown(min(albedo * mix(vec3(1., .72, .6), vec3(1.04, 1.1, 1.1), k) * pow(light / e, vec3(.15)) * k, .96));
   }
+  // Over open water the blue sky lights both sides of the figure. A little lantern
+  // light shines through the scarf even where the folds turn away from it.
+  if (vPos.z < -1600. && uDown.w > .99) {
+    vec3 fill = vec3(.105, .18, .29) * open * (.56 + .44 * n.x + .12 * n.y);
+    c += albedo * fill;
+    vec3 toLamp = uLampB.xyz - vPos;
+    if (cloth) {
+      float folded = max(.04, .68 + .46 * n.y + .79 * n.x);
+      c = albedo * (warm * .20 + vec3(.51, .25, .14) * folded + .125 * uLampBC.rgb / (.8 + dot(toLamp, toLamp)));
+    }
+  }
   vec3 h = normalize(v + l); float nh = max(0., dot(n, h));
   float power = exp2(3. + 7. * gloss);
   c += uSunCol.rgb * lit * step(0., nl) * pow(nh, power) * (power + 8.) * .0085 * gloss * open;
