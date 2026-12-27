@@ -1,10 +1,6 @@
 import { UNITS, type GL } from "./gl";
 import { cos, PI, sin } from "./math";
 
-/** Stills of his own videos, 160 x 90, named by YouTube id. A new video needs one more file here. */
-const STILLS = Object.entries(import.meta.glob<string>("./stills/*.webp", { eager: true, query: "?url", import: "default" })).map(
-  ([path, url]) => ({ id: path.slice(9, -5), url }),
-);
 const W = 160,
   H = 90;
 
@@ -37,7 +33,7 @@ const stroke = (c: Pen, color: string, width: number, path: string) => {
   c.lineWidth = width;
   c.stroke(new Path2D(path));
 };
-/** What a row without a video shows: whoever published a text gets a sign of its own, and so does every early idea. */
+/** What the wall shows for a row: whoever published a text gets a sign of its own, and so does every early idea. */
 const SIGNS: [source: string, draw: (c: Pen) => void][] = [
   ["NeurIPS", (c) => {
     // A paper with a falling curve in it.
@@ -66,14 +62,6 @@ const SIGNS: [source: string, draw: (c: Pen) => void][] = [
     shape(c, "#5fe07f", "M60 55h40l11 21H49z");
     shape(c, "#fff6e2", "M69 62h8v8h-8zM86 58h7v7h-7z");
     shape(c, "#f2b13c", "M60 3h40v7H60z");
-  }],
-  ["Telegram", (c) => {
-    rays(c, "#124f94", "#1b6cbd", "#6cc4f5");
-    stroke(c, "#a9dcf8", 4.5, "M8 78c10-3 18-8 25-15M42 55l5-5");
-    shape(c, "#0c3a70", "M142 13 28 47l28 11 9 28 17-17 27 19z");
-    shape(c, "#fff6e2", "M138 7 24 41l28 11z");
-    shape(c, "#b9d8ea", "M138 7 52 52l9 28 10-19z");
-    shape(c, "#fff6e2", "M138 7 71 61l34 21z");
   }],
   ["Speaker", (c) => {
     // Cubic: a white cube with a black face and a ring of light.
@@ -137,13 +125,6 @@ const SIGNS: [source: string, draw: (c: Pen) => void][] = [
     stroke(c, "#f2b13c", 3.2, "M8 58C24 50 38 34 48 18c14 30 50 30 64 0 10 16 24 32 40 40");
     stroke(c, "#b9d8ea", 2.2, "M28 48v13M60 34v27M72 41v20M80 42v19M88 41v20M100 34v27M132 48v13");
   }],
-  ["", (c) => {
-    // A video nobody has stored a still for.
-    rays(c, "#3d0a12", "#6d121a", "#d0402a");
-    shape(c, "#fff6e2", "M40 14h80v62H40z");
-    shape(c, "#c5251a", "M46 20h68v50H46z");
-    shape(c, "#fff6e2", "M70 29l28 16-28 16z");
-  }],
 ];
 
 /** The back of the tiles: every picture the wall can show, in one array texture. */
@@ -151,45 +132,25 @@ export class Pictures {
   private begun = false;
   constructor(private gl: GL) {}
 
-  /** Paints the signs and fetches the stills, once, when the reader comes near. */
+  /** Paints the signs, once, when the reader comes near. */
   load() {
     if (this.begun) return;
     this.begun = true;
-    const { gl } = this,
-      bind = () => {
-        gl.activeTexture(gl.TEXTURE0 + UNITS.tScreen);
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
-      },
-      put = (layer: number, image: TexImageSource) => {
-        bind();
-        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      },
-      map = gl.createTexture();
-    bind();
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.SRGB8_ALPHA8, W, H, SIGNS.length + STILLS.length);
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + UNITS.tScreen);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.SRGB8_ALPHA8, W, H, SIGNS.length);
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.CLAMP_TO_EDGE);
     for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, filter, gl.LINEAR);
     const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H }),
       pen = canvas.getContext("2d")!;
     pen.lineJoin = pen.lineCap = "round";
-    SIGNS.forEach(([, draw], i) => {
+    SIGNS.forEach(([, draw], layer) => {
       draw(pen);
-      put(i, canvas);
-      // Until its still has arrived a video shows the sign for videos.
-      if (i === SIGNS.length - 1) STILLS.forEach((_, k) => put(SIGNS.length + k, canvas));
-    });
-    STILLS.forEach(async ({ url }, k) => {
-      const blob = await (await fetch(url)).blob();
-      put(SIGNS.length + k, await createImageBitmap(blob));
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     });
   }
 
-  /** Layer for a row of the list, or -1 for the mosaic itself. */
-  find(still: string | null, source: string) {
-    if (still) {
-      const k = STILLS.findIndex((s) => s.id === still);
-      return k < 0 ? SIGNS.length - 1 : SIGNS.length + k;
-    }
-    return SIGNS.findIndex(([name]) => name && source.startsWith(name));
-  }
+  /** Layer of a sign, or -1 for the mosaic itself. */
+  find = (sign: string) => SIGNS.findIndex(([name]) => name === sign);
 }

@@ -57,6 +57,7 @@ const theme = $<HTMLMetaElement>('meta[name="theme-color"]'),
     flat: "#a4d5e4",
     dunes: "#7a5570",
     monument: "#37305f",
+    cinema: "#1f2850",
     camp: "#0c2239",
     lake: "#071429",
   },
@@ -66,6 +67,7 @@ const theme = $<HTMLMetaElement>('meta[name="theme-color"]'),
     flat: "#dbe2e5",
     dunes: "#e2a49b",
     monument: "#7a416e",
+    cinema: "#2c3560",
     camp: "#21323f",
     lake: "#172f48",
   };
@@ -129,14 +131,15 @@ place();
 const headings = all("h2"),
   calm = matchMedia("(prefers-reduced-motion: reduce)");
 function compress(h: HTMLElement) {
-  const text = h.textContent!.trim(),
+  // Spaces that do not break stay inside their word.
+  const text = h.textContent!.trim().replace(/[ \n]+/g, " "),
     range = document.createRange(),
     lines: string[] = [];
   h.textContent = text;
   h.classList.add("seen");
   h.style.transition = "none";
   let top = NaN;
-  for (const { 0: word, index } of text.matchAll(/\S+/g)) {
+  for (const { 0: word, index } of text.matchAll(/[^ ]+/g)) {
     range.setStart(h.firstChild!, index);
     range.setEnd(h.firstChild!, index + word.length);
     const y = range.getBoundingClientRect().top;
@@ -183,18 +186,6 @@ addEventListener("resize", () => {
   for (const h of headings) if (!h.classList.contains("seen")) compress(h);
 });
 
-// Media lists.
-const filters = all<HTMLButtonElement>(".filters button");
-const show = (chosen: HTMLButtonElement) => {
-  for (const b of filters) {
-    b.setAttribute("aria-pressed", String(b === chosen));
-    document.getElementById(b.getAttribute("aria-controls")!)!.hidden = b !== chosen;
-  }
-  dispatchEvent(new Event("resize"));
-};
-for (const b of filters) b.onclick = () => show(b);
-show(filters[0]);
-
 // Table 1 of the paper: share of probability on the correct answer, per cent.
 const TABLE = { random: [18.6, 31.6, 44.1, 59.0], coherent: [43.5, 45.8, 46.4, 48.8] };
 const SIZES = ["3.5M", "12M", "26M", "86M"];
@@ -238,42 +229,82 @@ all<HTMLElement>(".work").forEach((el, i) => {
   el.addEventListener("pointerenter", () => world?.hover(i));
   el.addEventListener("focusin", () => world?.hover(i));
 });
-// The mosaic shows the row the reader points at, and its own picture when he points at none.
-const rows = all<HTMLElement>(".row");
-const screen = (row?: HTMLElement | null) =>
-  world?.screen(row?.dataset.still ?? null, row?.textContent ?? "", row?.dataset.sign ?? row?.querySelector("small")?.textContent ?? "");
-for (const row of rows) {
+// The mosaic shows a sign for the row the reader points at, and its own picture when he points at none.
+const signed = all<HTMLElement>("[data-sign]"),
+  screen = (row?: HTMLElement | null) => world?.screen(row?.textContent ?? "", row?.dataset.sign ?? "");
+for (const row of signed) {
   row.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && screen(row));
   row.addEventListener("focusin", () => screen(row));
 }
-for (const list of all(".list, .talks, .pairs")) {
+for (const list of all(".list, .pairs")) {
   list.addEventListener("pointerleave", () => screen());
   list.addEventListener("focusout", () => screen());
 }
-// Fingers cannot hover: there the wall shows the row that passes through the middle of the text.
-// On upright screens the wall fills the upper half, so words fade out before they would cross it.
+// The cinema shows the best of the year one after another, or whatever the reader points at.
+const hits = all<HTMLAnchorElement>(".hit");
+let playing: HTMLElement | undefined,
+  held = false,
+  since = 0;
+function film(row: HTMLElement) {
+  since = performance.now();
+  if (row === playing) return;
+  playing?.classList.remove("on");
+  (playing = row).classList.add("on");
+  const [views, title, note] = [...row.children].map((el) => el.textContent!);
+  world?.film({ still: row.dataset.still!, title, note: views + ", " + note, order: [...row.closest("ol")!.children].indexOf(row.parentElement!) });
+}
+/** Most of it can be read right now. */
+const visible = (el: Element) => {
+  const { top, bottom } = el.getBoundingClientRect(),
+    middle = (top + bottom) / 2 / innerHeight;
+  return middle > 0.1 && middle < 0.92;
+};
+for (const row of hits) {
+  const hold = (e: Event) => {
+    if ((e as PointerEvent).pointerType === "touch") return;
+    held = true;
+    film(row);
+  };
+  row.addEventListener("pointerenter", hold);
+  row.addEventListener("focusin", hold);
+  for (const end of ["pointerleave", "focusout"]) row.addEventListener(end, () => (held = false));
+}
+// Fingers cannot hover: there the picture belongs to the row that passes through the middle of the text.
+// On upright screens it fills the upper half, so words fade out before they would cross it.
 const touch = matchMedia("(hover: none)"),
   upright = matchMedia("(max-aspect-ratio: 17/20)"),
-  words = all("#media .copy > :not(.list, .talks, .pairs), #media .row");
+  /** Words, and the height at which they leave the picture: in the cinema before they would cross the wanderer. */
+  words = all(":is(#media, #best) .copy > :not(.list, .pairs, .hits), #media .row, .hit").map((el) => ({ el, limit: el.matches(".hit") ? 0.58 : el.closest("#best") ? 0.5 : 0.46 }));
 let reading: HTMLElement | undefined,
   looked = 0;
+const middle = (rows: HTMLElement[]) => {
+  const line = innerHeight * 0.7;
+  return rows.find((r) => {
+    const { top, bottom } = r.getBoundingClientRect();
+    return top < line && bottom >= line;
+  });
+};
 function look() {
   looked = 0;
   if (touch.matches) {
-    const line = innerHeight * 0.7,
-      row = rows.find((r) => {
-        const b = r.getBoundingClientRect();
-        return b.height && b.top < line && b.bottom >= line;
-      });
+    const row = middle(signed),
+      hit = middle(hits);
     if (row !== reading) screen((reading = row));
+    if (hit) film(hit);
   }
   if (!upright.matches) return;
-  const middles = words.map((el) => el.getBoundingClientRect()).map((b) => b.top + b.height / 2);
-  words.forEach((el, i) => el.classList.toggle("under", middles[i] < innerHeight * 0.46));
+  const middles = words.map(({ el }) => el.getBoundingClientRect()).map((b) => b.top + b.height / 2);
+  words.forEach(({ el, limit }, i) => el.classList.toggle("under", middles[i] < innerHeight * limit));
 }
 const glance = () => (looked ||= requestAnimationFrame(look));
 addEventListener("scroll", glance, { passive: true });
 addEventListener("resize", glance);
+// Without a hand on the list the show goes on by itself, through the rows that can be seen.
+setInterval(() => {
+  if (!world || document.hidden || held || touch.matches || performance.now() - since < 5200) return;
+  const rows = hits.filter(visible);
+  if (rows.length && (!calm.matches || !playing)) film(rows[(rows.indexOf(playing as HTMLAnchorElement) + 1) % rows.length]);
+}, 400);
 all<HTMLElement>(".formats li").forEach((el, i) => {
   el.addEventListener("pointerenter", () => world?.tent(i));
   el.addEventListener("pointerleave", (e) => {
@@ -395,6 +426,10 @@ async function launch() {
     world = await start($<HTMLCanvasElement>("#world canvas"), flatten);
     hold(() => root.classList.add("live"));
     experiment();
+    // The pointer may be resting on a row already.
+    const first = playing ?? hits[0];
+    playing = undefined;
+    film(first);
   } catch (error) {
     flatten(error);
   }

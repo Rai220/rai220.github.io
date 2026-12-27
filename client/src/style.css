@@ -52,6 +52,9 @@
 [data-scene="monument"] {
   --veil: 46 19 58;
 }
+[data-scene="cinema"] {
+  --veil: 24 20 52;
+}
 /* Until the world is there, all of the page stands before the same dim sky. */
 @media not (scripting: none) {
   html:not(.live, .flat) [data-scene] {
@@ -238,6 +241,7 @@ nav,
 nav {
   display: flex;
   gap: clamp(16px, 2.2vw, 34px);
+  white-space: nowrap;
 }
 nav a,
 .language,
@@ -561,8 +565,7 @@ p {
 }
 .primary:active,
 .open:active,
-.errors button:active,
-.filters button:active {
+.errors button:active {
   transform: translateY(2px);
 }
 .primary:active::before,
@@ -1008,37 +1011,13 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   width: min(100%, 40.375rem, 46vw);
 }
 /* The horizon burns behind these lines while they come up. */
-#media .copy > p {
-  color: var(--ink);
+.live:not(.white) #media .copy > p {
   text-shadow:
     0 0 3px #2b1238a6,
     0 0 16px #2b1238b3;
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 44px 0 10px;
-}
-.filters button {
-  min-height: 44px;
-  padding: 0 20px;
-  border-radius: 10px;
-  font-weight: 500;
-  border: 2px solid var(--rule);
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-.filters [aria-pressed="true"] {
-  background: var(--paper);
-  border-color: var(--paper);
-  color: var(--night);
-}
-.white .filters [aria-pressed="true"] {
-  background: var(--night);
-  border-color: var(--night);
-  color: var(--paper);
+:is(#media, #best) .copy > p:not(.note) {
+  color: var(--ink);
 }
 .row {
   display: grid;
@@ -1055,8 +1034,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   color: var(--soft);
 }
 .row:hover {
-  padding-left: 14px;
   border-color: var(--signal);
+}
+/* It steps aside without getting narrower, so no line breaks anew under the pointer. */
+.row:not(.pair) {
+  padding-right: 14px;
+}
+.row:not(.pair):hover {
+  padding: 16px 0 16px 14px;
 }
 
 .row b {
@@ -1066,18 +1051,34 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   font-size: 2.125rem;
   line-height: 1;
 }
-.talks {
-  margin-top: 26px;
-}
-.talk {
-  grid-template-columns: 9.9875rem 1fr;
+/* The best of the year: how many came, for what, and when. */
+.hit {
+  grid-template-columns: clamp(6.375rem, 11vw, 9.9875rem) 1fr;
   column-gap: 16px;
 }
-.talk b {
+.hit b {
   grid-row: span 2;
   align-self: center;
+  font-size: clamp(1.375rem, 2.36vw, 2.125rem);
+  transition: color 0.3s;
 }
-#media h3 {
+/* This one is on the screen right now. */
+.live:not(.white) .hit.on b {
+  color: #ffc58a;
+}
+.live:not(.white) .hit.on {
+  border-color: #ffc58a99;
+}
+/* Said for those who listen to the list. The picture has no room for it. */
+.hit b span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:is(#media, #best) h3 {
   font-family: Flex, "Arial Black", sans-serif;
   font-weight: 840;
   font-stretch: 122%;
@@ -1110,18 +1111,27 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   position: absolute;
   left: -1.28em;
 }
-.pair a {
+:is(.pair, #media .copy > p) a {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   text-decoration-color: var(--rule);
 }
-.pair a:hover {
+:is(.pair, #media .copy > p) a:hover {
   text-decoration-color: var(--signal);
   text-decoration-thickness: 2px;
 }
-.pair:hover {
-  padding-left: 0;
+
+/* Cinema. The stretch in front is for the flight over the edge of the screen. */
+#best {
+  padding-block: 128svh 44svh;
+  scroll-margin-top: -104svh;
+}
+#best .copy {
+  width: min(100%, 36rem, 41vw);
+}
+#best .note {
+  margin-top: 26px;
 }
 
 /* Camp */
@@ -1263,6 +1273,12 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   body {
     font-size: 1rem;
   }
+  #meter {
+    display: none;
+  }
+}
+/* Below this width the six links move into a menu. */
+@media (max-width: 62em) {
   .js #menu {
     display: grid;
   }
@@ -1301,6 +1317,9 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   .language {
     padding-inline: 12px;
   }
+}
+/* Six links and a word for the sound do not fit side by side in a small window. */
+@media (max-width: 67.5em) {
   .tools #sound {
     width: 44px;
     padding: 0;
@@ -1310,9 +1329,6 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   }
   #sound[data-wanted]::after {
     left: 27px;
-  }
-  #meter {
-    display: none;
   }
 }
 
@@ -1377,13 +1393,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   .quiet {
     white-space: nowrap;
   }
-  .talk {
+  .hit {
     grid-template-columns: 1fr;
     gap: 6px;
   }
-  .talk b {
+  .hit b {
     grid-row: auto;
     justify-self: start;
+    font-size: 2.125rem;
   }
   /* The picture first, then the words, which pass over it on their way up. */
   .mark,
@@ -1464,23 +1481,33 @@ input[type="range"]:focus-visible::-moz-range-thumb {
     /* Short windows save the space here, so the words stay below the plinths. */
     padding-bottom: clamp(16px, 14svh - 60px, 7svh);
   }
+  /* The picture comes first here: a link to it shows both the picture and the first words. */
+  #research {
+    scroll-margin-top: -54svh;
+  }
   #media {
     padding-top: 116svh;
+  }
+  #best {
+    padding-top: 150svh;
   }
   #media,
   #content {
     scroll-margin-top: -66svh;
   }
-  #media .copy {
+  #best {
+    scroll-margin-top: -100svh;
+  }
+  :is(#media, #best) .copy {
     width: 100%;
   }
-  .live #media .copy > *,
-  .live #media .row {
+  .live :is(#media, #best) .copy > *,
+  .live :is(#media, #best) .row {
     transition:
       opacity 0.35s,
       font-stretch 1.1s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .live:not(.white) #media .under:not(:focus-visible, :has(:focus-visible)) {
+  .live:not(.white) :is(#media, #best) .under:not(:focus-visible, :has(:focus-visible)) {
     opacity: 0;
     pointer-events: none;
   }
@@ -1597,8 +1624,11 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .scene[data-scene="monument"] {
   --sky: linear-gradient(#6d4668, #2f2f60);
 }
+.scene[data-scene="cinema"] {
+  --sky: linear-gradient(#2f2f60, #232a55);
+}
 .scene[data-scene="camp"] {
-  --sky: linear-gradient(#2f2f60, #10283f);
+  --sky: linear-gradient(#232a55, #10283f);
 }
 .scene[data-scene="lake"] {
   --sky: linear-gradient(#10283f, #071524);
@@ -1628,11 +1658,11 @@ html:not(.js) #projects {
 html:not(.js) #projects > .copy {
   min-height: 0;
 }
-:is(.flat, html:not(.js)) :is(#media, #content, #impact) {
+:is(.flat, html:not(.js)) :is(#research, #media, #best, #content, #impact) {
   scroll-margin-top: 0;
 }
 /* Nor is there a picture to leave room for. */
-:is(.flat, html:not(.js)) :is(#about, #research, #media, #services) {
+:is(.flat, html:not(.js)) :is(#about, #research, #media, #best, #services) {
   padding-top: 14svh;
 }
 :is(.flat, html:not(.js)) :is(.play, .lab) {
@@ -1685,8 +1715,9 @@ html:not(.js) #projects > .copy {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Not just a very short one: that would start on every property, and the page would get its shape a frame too late. */
   * {
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }
 
@@ -1725,7 +1756,6 @@ html:not(.js) #projects > .copy {
   .skip,
   #meter,
   .play,
-  .filters,
   .actions,
   .open svg {
     display: none !important;
@@ -1782,8 +1812,13 @@ html:not(.js) #projects > .copy {
     padding-block: 10pt !important;
     break-inside: avoid;
   }
-  .list[hidden] {
-    display: block !important;
+  .under {
+    opacity: 1 !important;
+  }
+  .live .hit.on,
+  .live .hit.on b {
+    color: inherit !important;
+    border-color: var(--rule) !important;
   }
   .open {
     background: none;

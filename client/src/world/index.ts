@@ -429,6 +429,11 @@ export async function start(canvas: HTMLCanvasElement, gone: (why: unknown, agai
     experiment: stir(api.experiment),
     hover: stir(api.hover),
     screen: stir(api.screen),
+    // The show goes on by itself, which is no reason to stay awake: a hand on the list wakes the world anyway.
+    film(slide) {
+      due = true;
+      api.film(slide);
+    },
     tent: stir(api.tent),
     poke: stir(api.poke),
     sound,

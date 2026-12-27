@@ -1,6 +1,6 @@
 # Portfolio design
 
-The page is one journey through one day. Keep the order of places and light: summit at dawn, valley in the morning, salt flat at noon, dunes at golden hour, mosaic at dusk, camp and lake at night. The sun rises ahead, passes on the right and sets behind.
+The page is one journey through one day. Keep the order of places and light: summit at dawn, valley in the morning, salt flat at noon, dunes at golden hour, mosaic at dusk, cinema in the blue hour, camp and lake at night. The sun rises ahead, passes on the right and sets behind.
 
 One wanderer, one accent. The orange scarf, the primary button and the correct answer on the salt flat share the same colour. Do not spend it elsewhere.
 

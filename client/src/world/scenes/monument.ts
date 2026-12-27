@@ -4,10 +4,10 @@ import { Gusts } from "../gusts";
 import { add, clamp, cos, damp, mat4, mix3, norm, PI, pose, sin, smooth, sub, type M4, type V3 } from "../math";
 import { Mosaic } from "../mosaic";
 import { Pictures } from "../pictures";
-import { PLAZA } from "../places";
+import { before, PLAZA } from "../places";
 import type { Anchor } from "../rail";
 import { footfall, forward, path, right } from "../rig";
-import { isTall, lens, look, PARTED, PARTING, type Kit, type Now, type Scene } from "../scene";
+import { host, isTall, lens, look, TO_FILM, type Kit, type Now, type Scene } from "../scene";
 import { Shape } from "../shape";
 import { drift, floodlight, ironwork, Stele } from "../stele";
 import { crown, DEPTH, FLOODS, PANEL, SLAB, within } from "../wall";
@@ -17,7 +17,7 @@ const NEAR: Anchor = ["#projects", 0.98],
   HERE: Anchor = ["#media", 0],
   LAID: Anchor = ["#media h2", -1],
   READ: Anchor = ["#media .copy", 0.14],
-  [LEFT, GONE] = PARTING;
+  [LEFT, GONE] = TO_FILM;
 /** Seconds the whole assembly takes at least, however fast the reader scrolls. */
 const HASTE = 1.5,
   /** Seconds a picture stays when nobody points at the list any more. */
@@ -78,7 +78,11 @@ export function monument({ engine }: Kit): Scene {
     clock = 0;
   /** The lamps on the sand, and with them the wanderer, belong to the scene that set them last. */
   let lamps: Engine["lamps"] | null = null;
-  const ours = () => engine.lamps === lamps || (!engine.lamps[0] && !engine.lamps[1]);
+  const ours = () => engine.lamps === lamps || (!engine.lamps[0] && !engine.lamps[1]),
+    release = () => {
+      if (engine.lamps === lamps) engine.lamps = [null, null];
+      lamps = null;
+    };
   /** Picture the reader has asked for, and seconds until the wall forgets it. */
   let wanted = -1,
     patience = 0,
@@ -158,14 +162,13 @@ export function monument({ engine }: Kit): Scene {
       const mine: unknown[] = [mosaic.draw, stele.draw, gusts.draw, beams.draw, mosaic.glint];
       engine.solids = engine.solids.filter((d) => !mine.includes(d));
       engine.blends = engine.blends.filter((d) => !mine.includes(d));
-      if (engine.lamps === lamps) engine.lamps = [null, null];
-      lamps = null;
+      release();
       iron.live = lights.live = 0;
     },
     ready: () => [mosaic, stele, beams, gusts].every((part) => part.ready()),
     camera({ view, time, dt, pointer, through, still }): View {
       // While he reads, the reader strolls along the wall and sways a little: that makes the gold
-      // flicker. The stroll has inertia, because the list changes its length when a tab is chosen.
+      // flicker. The stroll has inertia, so a jump of the page does not jerk the wall.
       const { eye, at: ahead } = view,
         d = norm(sub(ahead, eye)),
         /** Metres to the plane of the wall. In low windows the lens is still behind it when this part of the page begins. */
@@ -188,14 +191,16 @@ export function monument({ engine }: Kit): Scene {
       clock = time;
       calm = still;
       mosaic.far = far > 95;
-      iron.live = far > 125 ? 0 : 1;
+      // The edge of the plateau hides its foot from the cinema on.
+      iron.live = far > 125 || view.eye[2] < -1480 ? 0 : 1;
       lights.live = iron.live * FLOODS.length;
       mosaic.thick = engine.quality > 0.4;
       gusts.force = 1.25 * clamp((engine.quality - 0.4) * 5) * smooth(110, 70, far);
       // The lamps strike one after another and take a second to reach full power. Only the lamps
       // stutter, not the wall: a flashing wall would be unkind to sensitive eyes.
       const dusk = through(NEAR, ["#media", 0.04]),
-        full = 130 * (1 - 0.45 * through(LEFT, ["#services", 0.25]));
+        // It steps back behind the cinema, and stays a landmark for the rest of the way.
+        full = 130 * (1 - 0.6 * through(LEFT, GONE) + 0.15 * through(["#best .copy", 1], ["#services", 0.25]));
       let glow = 0;
       FLOODS.forEach((_, i) => {
         const o = i * 4 + 3,
@@ -220,8 +225,9 @@ export function monument({ engine }: Kit): Scene {
         heard = mosaic.level;
         sound.tile(0.25 + 0.4 * Math.random(), engine.project(at(18 * Math.random() - 9, clamp(mosaic.edge, 1, 11), 0))[0]);
       }
-      const parting = through(LEFT, GONE);
-      if (through(NEAR, HERE) > 0 && parting <= PARTED && ours()) {
+      // The lamps on the sand go out while the lens crosses the screen of the cinema: from there on that one gives the light.
+      const dim = smooth(-4, -11, before(view.eye));
+      if (through(NEAR, HERE) > 0 && host(now) === "wall") {
         robot.shown = true;
         // He watches the wall grow, then the robot on it, and turns to whatever stirs.
         const gaze: V3 =
@@ -231,24 +237,25 @@ export function monument({ engine }: Kit): Scene {
           : at(0.6 + sin(time * 0.2), clamp(mosaic.edge, 4, 10.6), 0.5);
         walk(now, gaze);
         // What the floodlights spill on the sand fades while the wall sinks behind the dunes, so nobody sees the lamp change hands.
-        const spill = glow * smooth(0.95 * PARTED, 0.5, parting);
-        engine.lamps = lamps = [
-          { at: at(-1, 2.6, 5), radius: 8, color: [1.5 * spill, 1.05 * spill, 0.62 * spill] },
-          { at: robot.lamp, radius: 1.8, color: [2.4, 1.35, 0.6] },
-        ];
+        const spill = glow * dim;
+        if (dim > 0 && ours())
+          engine.lamps = lamps = [
+            { at: at(-1, 2.6, 5), radius: 8, color: [1.5 * spill, 1.05 * spill, 0.62 * spill] },
+            { at: robot.lamp, radius: 1.8, color: [2.4 * dim, 1.35 * dim, 0.6 * dim] },
+          ];
+        else release();
         head = robot.head;
         const { x, z } = track(gone);
         beams.feet.set([x, ground(x, z), z, glow]);
       } else {
-        if (engine.lamps === lamps) engine.lamps = [null, null];
-        lamps = null;
+        release();
         beams.feet[3] = 0;
       }
       fresh = false;
     },
     api: {
-      screen(id, title, source) {
-        const next = pictures.find(id, source);
+      screen(title, sign) {
+        const next = pictures.find(sign);
         // Another row by the same publisher has the same picture: the wall gives a nod.
         if (next >= 0 && next === wanted && title !== said && !calm) mosaic.hit(PANEL.u0, 8.5, 0.6);
         if (next !== wanted) rattles = clock + 1.3;

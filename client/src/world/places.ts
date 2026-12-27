@@ -30,6 +30,11 @@ export const FLAT: V3 = [-38, 45, -770];
 export const LINE: V3 = [8, 31, -1166];
 /** Plaza of the mosaic, facing down the valley (towards -z). */
 export const PLAZA: V3 = [8, 25, -1408];
+/** Foot of the screen of the open-air cinema, on the terrace between the wall and the camp, and the way it looks. */
+export const CINEMA: [x: number, z: number] = [31, -1466],
+  SHOW = -0.36;
+/** Metres a point lies in front of that screen, below 0 behind it. */
+export const before = ([x, , z]: V3) => (CINEMA[0] - x) * Math.sin(SHOW) + (CINEMA[1] - z) * Math.cos(SHOW);
 /** Camp on the northern shore, low enough to be mirrored; the water level of the lake is 0. */
 export const CAMP: V3 = [36, 1.05, -1546];
 export const LAKE: V3 = [54, 0, -1672];

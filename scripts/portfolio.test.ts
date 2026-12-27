@@ -7,7 +7,7 @@ import { Pace } from "../client/src/world/pace";
 import { CAMP, FLAT, LAKE, PLAZA } from "../client/src/world/places";
 import { crown, FRIEZE, PANEL, SMALTS, within } from "../client/src/world/wall";
 import { unpack } from "../client/src/world/summit/mesh";
-import { downloads, paper, portfolio, scores } from "../shared/portfolio";
+import { counted, downloads, paper, portfolio, scores } from "../shared/portfolio";
 
 test("Russian and English catalogs point to the same resources", () => {
   for (const key of ["projects", "articles", "videos", "posts"] as const) {
@@ -184,10 +184,18 @@ test("The mosaic unpacks into tiles that lie on the wall", async () => {
   });
 });
 
-test("Every video has a small still for the wall", async () => {
+test("The best of the year is of one year, in order, and every video has a still for the cinema", async () => {
+  const year = counted.slice(-4);
+  for (const lang of ["ru", "en"] as const)
+    for (const list of [portfolio[lang].videos, portfolio[lang].posts]) {
+      list.forEach(({ views, date }, i) => {
+        assert.equal(date.slice(-4), year);
+        assert.ok(!i || views <= list[i - 1].views, "The most viewed comes first");
+      });
+    }
   for (const { url } of portfolio.ru.videos) {
-    const still = await readFile("client/src/world/stills" + new URL(url).pathname + ".webp");
-    assert.ok(still.length < 8000, url);
+    const still = await readFile("client/src/world/cinema/stills" + new URL(url).pathname + ".webp");
+    assert.ok(still.length < 28000, url);
   }
 });
 

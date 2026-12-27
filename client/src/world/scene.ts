@@ -1,5 +1,7 @@
+import type { Slide } from "./cinema/film";
 import type { Engine, View } from "./engine";
 import { PI, type V3 } from "./math";
+import { before } from "./places";
 import type { Anchor, Knot } from "./rail";
 import type { Robot } from "./robot";
 import type { Sound } from "./sound";
@@ -11,8 +13,10 @@ export interface World {
   experiment(errors: "random" | "coherent", size: number, share: number): void;
   /** Index of the project the reader points at. */
   hover(project: number): void;
-  /** A row of the media list: YouTube id for videos, null for texts. An empty source means none. */
-  screen(still: string | null, title: string, source: string): void;
+  /** A row of the lists beside the wall, by the name of its sign. An empty one means none. */
+  screen(title: string, sign: string): void;
+  /** What the cinema shows. */
+  film(slide: Slide): void;
   /** One of the four ways of working together, in page order. */
   tent(format: number): void;
   /** A click on the picture, in clip space (-1..1). `engine.project` tells what was hit. */
@@ -77,12 +81,18 @@ export const fold = () => Math.min(1, document.querySelector(".hero")!.clientHei
 export const isTall = (ratio: number) => ratio < 0.85;
 /** Between these two he changes from the valley to the salt: already behind the lens there, still half a kilometre away here. */
 export const LEAVES: [Anchor, Anchor] = [["#edge", 0.9], ["#edge", 0.901]];
+/** The flights from the wall to the cinema and from there down to the camp: the end of one list, the head of what follows. */
+export const TO_FILM: [Anchor, Anchor] = [["#media .copy", 0.9], ["#best h2", -1]],
+  TO_CAMP: [Anchor, Anchor] = [["#best .copy", 0.94], ["#services", 0]];
 /**
- * From the end of the media list to the head of the camp. He changes places PARTED of the way along: by then the foot
- * of the wall is out of sight in every window, and nothing of the camp has come into it yet.
+ * Whose the wanderer is. He cannot be in three places, so he changes while nobody can see him: from the wall to the
+ * cinema when the screen has come between him and the lens and the projector is still behind it, and from there to the
+ * camp when the low dune behind the projector covers it. Both depend on nothing but the lens, so they hold in every window.
  */
-export const PARTING: [Anchor, Anchor] = [["#media .copy", 0.86], ["#services", 0]],
-  PARTED = 0.8;
+export function host({ view: { eye }, through }: Now): "wall" | "cinema" | "camp" {
+  if (through(["#best .copy", 0.4], ["#best .copy", 0.401]) < 1) return before(eye) > 10 ? "cinema" : "wall";
+  return eye[2] < -1519 && eye[1] < 15 ? "camp" : "cinema";
+}
 /** Between phone and desktop, widen the lens rather than crop the subject. */
 export const lens = (fov: number, ratio: number) =>
   isTall(ratio)

@@ -1,5 +1,6 @@
 import type { Api, Kit, Scene } from "./scene";
 import { camp } from "./scenes/camp";
+import { cinema } from "./scenes/cinema";
 import { dunes } from "./scenes/dunes";
 import { flat } from "./scenes/flat";
 import { lake } from "./scenes/lake";
@@ -16,13 +17,14 @@ export function route(kit: Kit) {
     tell =
       <K extends keyof Api>(key: K) =>
       (...args: Parameters<Api[K]>) => {
-        if (key === "experiment") set[key] = args as never;
+        if (key === "experiment" || key === "film") set[key] = args as never;
         list.forEach((s) => (s.api?.[key] as ((...a: Parameters<Api[K]>) => void) | undefined)?.(...args));
       };
   const api: Api = {
     experiment: tell("experiment"),
     hover: tell("hover"),
     screen: tell("screen"),
+    film: tell("film"),
     tent: tell("tent"),
     poke: tell("poke"),
   };
@@ -31,9 +33,10 @@ export function route(kit: Kit) {
     api,
     /** The summit stands above the clouds. Everything else needs the land to be there. */
     *descend() {
-      for (const make of [valley, flat, dunes, monument, camp, lake]) {
+      for (const make of [valley, flat, dunes, monument, cinema, camp, lake]) {
         const place = make(kit);
         if (set.experiment) place.api?.experiment?.(...set.experiment);
+        if (set.film) place.api?.film?.(...set.film);
         list.push(place);
         yield place;
       }

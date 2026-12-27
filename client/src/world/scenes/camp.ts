@@ -7,7 +7,7 @@ import { CAMP } from "../places";
 import type { Anchor } from "../rail";
 import { forward, right } from "../rig";
 import { BUILD, Robot, type Stance } from "../robot";
-import { isTall, lens, PARTED, PARTING, type Kit, type Now, type Scene } from "../scene";
+import { host, isTall, lens, TO_CAMP, type Kit, type Now, type Scene } from "../scene";
 import { Shape } from "../shape";
 import type { Sound } from "../sound";
 import { Strands } from "../strands";
@@ -45,7 +45,7 @@ export function camp(kit: Kit): Scene {
       return site!;
     };
   return {
-    from: ["#media", 0.85],
+    from: TO_CAMP[0],
     to: ["#contact", 2],
     knots(ratio) {
       // Upright windows look down from a dune: depth becomes height, and the whole camp fits.
@@ -229,13 +229,14 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
       land.detail = cast.shade = 1;
     },
     ready: () => [tents, strands, fire, trail].every((p) => p.ready()),
-    update({ time, dt, robot, through, still, ratio, view, sound }: Now) {
+    update(at: Now) {
+      const { time, dt, robot, through, still, ratio, view, sound } = at;
       if (sound) voice?.(sound);
       voice = null;
       now = time;
       fire.update(time);
-      // Before he settles down here, he and the light belong to the wall.
-      const mine = through(...PARTING) > PARTED;
+      // Before he settles down here, he and the light belong to the cinema.
+      const mine = host(at) === "camp";
       guest = robot;
       if (mine) engine.lamps = [fire.lamp, fire.bounce];
       else if (engine.lamps[0] === fire.lamp) engine.lamps = [null, null];
@@ -249,7 +250,7 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
       models[0].tiny = lakeward > 46;
       cast.shade = 1 - smooth(27, 46, lakeward);
       // Two passes share the triangles: what the shadows no longer need goes into the mountains.
-      land.detail = mix(0.7, 1, smooth(32, 60, away));
+      land.detail = mix(0.7, 1, smooth(32, 60, lakeward));
       // On a phone the text runs over the whole picture: the picture steps back while one reads.
       if (isTall(ratio)) {
         const reading = smooth(0.2, 0.75, through(["#services", 0.12], ["#services", 0.4])) * (1 - smooth(0, 1, through(["#services", 0.86], ["#contact", 0])));
@@ -257,7 +258,7 @@ function visit({ engine }: Kit, { strands, tents, fire, trail, friend, models }:
         engine.veil[1] = mix(0.62, 2.1, reading);
       }
       // Lanterns are lit one by one along the last bends and lead down to the fire.
-      trail.lit = through(["#media", 0.85], ["#services", 0.03]);
+      trail.lit = through(TO_CAMP[0], ["#services", 0.03]);
 
       // Lamps are lit one after another as the reader arrives; the one he points at is turned up.
       if (time > until) chosen = -1;

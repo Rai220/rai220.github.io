@@ -1,4 +1,4 @@
-import { downloads, paper, portfolio, scores, type Language } from "../shared/portfolio";
+import { counted, downloads, firstTalk, paper, portfolio, scores, type Language } from "../shared/portfolio";
 
 const icon = (path: string, more = "") =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${more}</svg>`;
@@ -31,8 +31,12 @@ const spell = (date: string, lang: Language) => {
   // The day stays with its month.
   return [day && +day + "\u00a0", month && MONTHS[lang][day ? 0 : 1].split(" ")[+month - 1] + " ", year].filter(Boolean).join("");
 };
+/** The same where the year is known: 4 июля. */
+const daily = (date: string, lang: Language) => spell(date, lang).replace(/ \d{4}$/, "");
 /** The same for machines: 2026-07-04. */
 const stamp = (date: string) => date.split(".").reverse().join("-");
+/** The Russian word that goes with a number: 1 год, 2 года, 5 лет. */
+const plural = (n: number, forms: string[]) => forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 1 : 2];
 /** Time between two such dates, as one would say it. */
 const later = (from: string, to: string, lang: Language) => {
   const [a, b] = [from, to].map((d) => {
@@ -40,8 +44,7 @@ const later = (from: string, to: string, lang: Language) => {
       return Date.UTC(y, m - 1, day) / 864e5;
     }),
     months = Math.round((b - a) / 30.44),
-    [years, rest] = [Math.floor(months / 12), months % 12],
-    plural = (n: number, forms: string[]) => forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 1 : 2];
+    [years, rest] = [Math.floor(months / 12), months % 12];
   if (lang === "en") return b - a < 2 ? "the next day" : months < 24 ? `${months} months later` : `${years} years ${rest} months later`;
   return b - a < 2 ? "на следующий день" : months < 24 ? `через ${months} ${plural(months, ["месяц", "месяца", "месяцев"])}` : `через ${years} ${plural(years, ["год", "года", "лет"])} ${rest} ${plural(rest, ["месяц", "месяца", "месяцев"])}`;
 };
@@ -75,14 +78,9 @@ export function page(shell: string, path: string, analytics = "") {
   const research = t("Исследования", "Research");
   const projects = t("Проекты", "Projects");
   const media = t("Выступления", "Talks");
+  const best = t("Лучшее за год", "Best of 2026");
   const contact = t("Связаться", "Get in touch");
   const email = "k.krestnikov@gmail.com";
-  const mediaLabels = {
-    articles: t("Статьи", "Articles"),
-    videos: t("Видео", "Videos"),
-    posts: t("Посты", "Posts"),
-  };
-  const categories = Object.keys(mediaLabels) as (keyof typeof mediaLabels)[];
   const profile = {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -157,19 +155,18 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
 <a class="open" href="${escape(item.url)}"><span>${t("Открыть", "Open")}</span><span class="where">${t("на GitHub", "on GitHub")}</span>${arrow}</a>
 </article>`,
   );
-  const lists = categories.map(
-    (key) => `<div id="${key}" class="list">${data[key]
-      .map(
-        (item) => `<a class="row" href="${escape(item.url)}"${"thumbnail" in item ? ` data-still="${escape(new URL(item.url).pathname.slice(1))}"` : ""}><span${!en && !/[а-яё]/i.test(item.title) ? ' lang="en"' : ""}>${escape(item.title)}</span><small>${"platform" in item ? item.platform : key === "videos" ? "YouTube" : "Telegram"}, ${spell(item.date, lang)}${"views" in item ? ", " + thousands(item.views as number) + t(" просмотров", " views") : ""}</small></a>`,
-      )
-      .join("")}</div>`,
-  );
-  // The talks people came for, with the number that shows it.
-  const talks = [...data.videos]
-    .filter((video) => video.talk)
-    .sort((a, b) => b.views - a.views)
-    .map(({ url, title, views, date }) => `<li><a class="row talk" href="${escape(url)}" data-still="${escape(new URL(url).pathname.slice(1))}"><b>${thousands(views)}</b><span>${escape(title)}</span><small>${t("просмотров", "views")}, ${spell(date, lang)}</small></a></li>`)
+  const articles = data.articles
+    .map((item) => `<li><a class="row" href="${escape(item.url)}" data-sign="${item.platform}"><span${!en && !/[а-яё]/i.test(item.title) ? ' lang="en"' : ""}>${escape(item.title)}</span><small>${item.platform}, ${spell(item.date, lang)}</small></a></li>`)
     .join("");
+  // What people came for this year, with the number that shows it. The screen in the desert shows the row that is being read.
+  const hit = ({ url, title, views }: { url: string; title: string; views: number }, note: string, still = "") =>
+    `<li><a class="row hit" href="${escape(url)}" data-still="${still}"><b>${thousands(views)}<span>${t(" просмотров", " views")}</span></b><span>${escape(title)}</span><small>${escape(note)}</small></a></li>`;
+  const films = data.videos.map((video) => hit(video, `${video.about}, ${daily(video.date, lang)}`, new URL(video.url).pathname.slice(1))).join("");
+  const letters = data.posts
+    .map((post) => hit(post, `${daily(post.date, lang)}, ${post.reactions} ${en ? "reactions" : plural(post.reactions, ["реакция", "реакции", "реакций"])}`))
+    .join("");
+  /** The talk of 2024, in thousands of views. */
+  const early = Math.floor(firstTalk.views / 1000);
   /** Views of this year's talks, rounded down to a number that also fits the sum of the rounded rows. */
   const heard = Math.floor(data.videos.reduce((sum, { talk, date, views }) => sum + (talk && date.endsWith("2026") ? views : 0), 0) / 5000) * 5000;
   // What was said early, and what came of it. The mosaic shows a picture for each of them.
@@ -197,7 +194,7 @@ ${!preview && analytics ? `<script>${analytics}</script>` : ""}`;
 <div id="world" aria-hidden="true"><canvas></canvas></div>
 <header>
 <a class="logo" href="#top" aria-label="${name}"><img src="/mark.svg" width="54" height="36" alt="KK"></a>
-<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a><a href="#contact">${contact}</a></nav>
+<nav id="nav"><a href="#about">${about}</a><a href="#research">${research}</a><a href="#projects">${projects}</a><a href="#media">${media}</a><a href="#best">${best}</a><a href="#contact">${contact}</a></nav>
 <div class="tools">
 ${button("sound", t("Звук", "Sound"), `${speaker}<span>${t("Звук", "Sound")}</span>`, `aria-pressed="false" ${hints}`)}
 <a class="language" lang="${en ? "ru" : "en"}" href="${en ? base : base + "en/"}" aria-label="${t("EN · English", "RU · Русский")}">${en ? "RU" : "EN"}</a>
@@ -282,15 +279,26 @@ ${works.join("\n")}
 <section id="media" class="scene" data-scene="monument">
 <div class="copy">
 <h2>${media}</h2>
-<p>${t(`Доклады 2026 года посмотрели на YouTube больше ${number(heard / 1000)} тысяч раз. Доклад о скиллах вошёл в тройку лучших на Agentic Dev Conf. За 2025 год сделал больше 15 внешних докладов об агентах, а GigaAgent мы с командой показывали на конференциях от Петербурга до Владивостока.`, `My 2026 talks have more than ${number(heard)} views on YouTube. The one about skills was among the top three at Agentic Dev Conf. In 2025 I gave more than 15 external talks about agents, and my team and I showed GigaAgent at conferences from St\u00a0Petersburg to Vladivostok. Most of the talks, articles and posts are in Russian.`)}</p>
-<ol class="talks">${talks}</ol>
-<div class="links">${link("https://t.me/robofuture", t("Канал RoboFuture", "RoboFuture channel"))}${link("https://www.youtube.com/@Krestnikov", "YouTube")}</div>
+<p>${t(`Об ИИ-агентах рассказываю с 2024 года. <a href="${firstTalk.url}">Доклад с GigaConf 2024</a> посмотрели ${early} ${plural(early, ["тысячу", "тысячи", "тысяч"])} раз. За 2025 год сделал больше 15 внешних докладов, а GigaAgent мы с командой показывали на конференциях от Петербурга до Владивостока.</p>
+<p>Доклады 2026 года посмотрели уже больше ${number(heard / 1000)} тысяч раз, а доклад о скиллах вошёл в тройку лучших на Agentic Dev Conf.`, `I have been speaking about AI agents since 2024: <a href="${firstTalk.url}">my GigaConf talk (RU)</a> has ${number(early * 1000)} views. In 2025 I gave more than 15 external talks, and my team and I showed GigaAgent at conferences from St\u00a0Petersburg to Vladivostok.</p>
+<p>My 2026 talks already have more than ${number(heard)} views, and the one about skills was among the top three at Agentic Dev Conf.`)}</p>
 <h3>${t("Раньше рынка", "Ahead of the market")}</h3>
 <p>${t("Что я сделал или предсказал и когда то же самое вышло у других.", "What I built or predicted, and when others came out with the same.")}</p>
 <ol class="pairs">${forecasts.join("\n")}</ol>
-<h3>${t("Статьи, видео и посты", "Articles, videos and posts")}</h3>
-<div class="filters" role="group" aria-label="${t("Тип материала", "Media type")}">${categories.map((key, i) => `<button type="button" aria-pressed="${i === 0}" aria-controls="${key}">${mediaLabels[key]}</button>`).join("")}</div>
-${lists.join("\n")}
+<h3>${t("Статьи", "Articles")}</h3>
+${en ? "<p>All but the NeurIPS paper are in Russian.</p>\n" : ""}<ol class="list">${articles}</ol>
+</div>
+</section>
+<section id="best" class="scene" data-scene="cinema">
+<div class="copy">
+<h2>${t("Лучшее за 2026 год", "Best of 2026")}</h2>
+<p>${t("Подборка видео с YouTube и постов из Telegram-канала RoboFuture. Крупные числа — просмотры.", "A selection of YouTube videos and posts from my Telegram channel RoboFuture, all in Russian. The large numbers are views.")}</p>
+<h3>${t("Видео", "Videos")}</h3>
+<ol class="hits">${films}</ol>
+<h3>${t("Посты", "Posts")}</h3>
+<ol class="hits">${letters}</ol>
+<p class="note">${t("Просмотры и реакции на", "Views and reactions as of")} ${spell(counted, lang)}${t(" года, даты — дни публикации.", ". Dates are those of publication.")}</p>
+<div class="links">${link("https://www.youtube.com/@Krestnikov", t("Все видео", "All videos"))}${link("https://t.me/robofuture", t("Канал RoboFuture", "RoboFuture channel"))}</div>
 </div>
 </section>
 <section id="services" class="scene" data-scene="camp">

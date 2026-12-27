@@ -133,6 +133,8 @@ export const UNITS = {
   tWord: 21,
   tPrint: 22,
   tRaw: 23,
+  tFilmA: 24,
+  tFilmB: 25,
 };
 export type Unit = keyof typeof UNITS;
 

@@ -181,134 +181,125 @@ const articles = [
     platform: "Habr",
   },
 ];
+/** The day the views and reactions below were read from the public counters. */
+export const counted = "27.12.2026";
+/** A talk about agents from the summer of 2024, too old for the lists of this year. */
+export const firstTalk = { url: "https://youtu.be/Xz9cr3aC7eI", views: 23289 };
+/**
+ * A selection of the most watched videos of the year, the most watched first. `about` says what it is.
+ * Each needs a still in client/src/world/cinema/stills.
+ */
 const videos = [
   {
-    id: "5",
-    date: "19.12.2026",
-    thumbnail: "https://i.ytimg.com/vi/Cr7MtQMvYZY/mqdefault.jpg",
-    url: "https://youtu.be/Cr7MtQMvYZY",
-    views: 24800,
-    talk: true,
-    title: [
-      "Оператор агентов — как я веду 30 проектов параллельно",
-      "Agent operator: how I run 30 projects in parallel",
-    ],
-  },
-  {
-    id: "4",
-    date: "26.09.2026",
-    thumbnail: "https://i.ytimg.com/vi/Dc98b88qdJg/mqdefault.jpg",
-    url: paper.talk,
-    views: 13800,
-    talk: true,
-    title: [
-      "90% данных с ошибками, а LLM всё равно выбирает правду",
-      "90% of the data is wrong, and the LLM still picks the truth",
-    ],
-  },
-  {
     id: "1",
-    title: [
-      "Скиллы на базе git — новая память AI-агентов. Мой опыт",
-      "Git-based skills — a new kind of memory for AI agents",
-    ],
+    title: ["Скиллы на базе git — новая память AI-агентов. Мой опыт", "Git-based skills — a new kind of memory for AI agents"],
+    about: ["доклад на Agentic Dev Conf", "talk at Agentic Dev Conf"],
     thumbnail: "https://i.ytimg.com/vi/a-NIeMB-Hj8/mqdefault.jpg",
     url: "https://youtu.be/a-NIeMB-Hj8",
-    views: 96300,
+    views: 96365,
     talk: true,
     date: "04.07.2026",
   },
   {
     id: "2",
-    title: [
-      "Harness и Ralph Loop: тип AI-агентов, который вытесняет всё остальное",
-      "Harness & Ralph Loop: the agent type pushing everything else aside",
-    ],
+    title: ["Harness и Ralph Loop: тип AI-агентов, который вытесняет всё остальное", "Harness & Ralph Loop: the agent type pushing everything else aside"],
+    about: ["доклад на Data Fest", "talk at Data Fest"],
     thumbnail: "https://i.ytimg.com/vi/OSG05Xq7np4/mqdefault.jpg",
     url: "https://youtu.be/OSG05Xq7np4",
-    views: 43100,
+    views: 43129,
     talk: true,
     date: "27.05.2026",
   },
   {
+    id: "5",
+    title: ["Оператор агентов — как я веду 30 проектов параллельно", "Agent operator: how I run 30 projects in parallel"],
+    about: ["доклад", "talk"],
+    thumbnail: "https://i.ytimg.com/vi/Cr7MtQMvYZY/mqdefault.jpg",
+    url: "https://youtu.be/Cr7MtQMvYZY",
+    views: 24863,
+    talk: true,
+    date: "19.12.2026",
+  },
+  {
+    id: "4",
+    title: ["90% данных с ошибками, а LLM всё равно выбирает правду", "90% of the data is wrong, and the LLM still picks the truth"],
+    about: ["доклад на AI R&D Day о статье с NeurIPS", "talk at AI R&D Day about the NeurIPS paper"],
+    thumbnail: "https://i.ytimg.com/vi/Dc98b88qdJg/mqdefault.jpg",
+    url: paper.talk,
+    views: 13860,
+    talk: true,
+    date: "26.09.2026",
+  },
+  {
     id: "3",
-    title: [
-      "Мы заперли ИИ в цикле и нашли сознание",
-      "We locked an AI in a loop and found consciousness",
-    ],
+    title: ["Мы заперли ИИ в цикле и нашли сознание", "We locked an AI in a loop and found consciousness"],
+    about: ["подкаст «Кеды профессора»", "guest on the Kedy Professora podcast"],
     thumbnail: "https://i.ytimg.com/vi/DAbTMw8vn04/mqdefault.jpg",
     url: "https://youtu.be/DAbTMw8vn04",
-    views: 12400,
+    views: 12475,
     talk: false,
     date: "21.05.2026",
   },
   {
-    id: "6",
-    title: [
-      "AI-агенты: что это и как их делать",
-      "AI agents: what they are and how to build them",
-    ],
-    thumbnail: "https://i.ytimg.com/vi/Xz9cr3aC7eI/mqdefault.jpg",
-    url: "https://youtu.be/Xz9cr3aC7eI",
-    views: 23200,
-    talk: true,
-    date: "04.07.2024",
+    id: "7",
+    title: ["Запускаем и изучаем OpenClaw — автономного AI-агента, который живёт 24/7 на твоём сервере", "Setting up and studying OpenClaw, an agent that lives on your server around the clock"],
+    about: ["вебинар", "webinar"],
+    thumbnail: "https://i.ytimg.com/vi/0TQFhuv1PVA/mqdefault.jpg",
+    url: "https://youtu.be/0TQFhuv1PVA",
+    views: 8605,
+    talk: false,
+    date: "03.03.2026",
   },
 ];
+/** A selection of the most read posts of the year, the most read first. Announcements of the videos above are not in it. */
 const posts = [
   {
-    id: "189",
-    url: "https://t.me/robofuture/189",
-    title: [
-      "Как языковые модели справляются с 3D-проектированием",
-      "How language models handle 3D design",
-    ],
-    date: "12.2026",
+    id: "145",
+    title: ["Anima: за пять дней агент прожил 13 поколений и остановился сам", "Anima: in five days an agent lived through 13 generations and stopped on its own"],
+    url: "https://t.me/robofuture/145",
+    views: 23300,
+    reactions: 152,
+    date: "21.03.2026",
+  },
+  {
+    id: "157",
+    title: ["AI + генетика: как я сделал себе личного генетического консультанта", "AI + genetics: how I built my own genetic counsellor"],
+    url: "https://t.me/robofuture/157",
+    views: 18000,
+    reactions: 156,
+    date: "23.06.2026",
+  },
+  {
+    id: "167",
+    title: ["Команда агентов-персонажей вместо чатов и папок с проектами", "A team of agent characters instead of chats and project folders"],
+    url: "https://t.me/robofuture/167",
+    views: 14000,
+    reactions: 160,
+    date: "15.08.2026",
   },
   {
     id: "187",
+    title: ["GigaChat 4: наш главный рабочий итог года", "GigaChat 4, our main result of the year"],
     url: "https://t.me/robofuture/187",
-    title: [
-      "GigaChat 4 и длинные агентные задачи",
-      "GigaChat 4 and long-horizon agent tasks",
-    ],
-    date: "11.2026",
-  },
-  {
-    id: "184",
-    url: "https://t.me/robofuture/184",
-    title: [
-      "Сколько агентов нужно для 30 проектов?",
-      "How many agents do you need for 30 projects?",
-    ],
-    date: "11.2026",
+    views: 11000,
+    reactions: 307,
+    date: "26.11.2026",
   },
   {
     id: "173",
+    title: ["Мою первую серьёзную научную статью приняли на NeurIPS 2026", "My first serious research paper was accepted at NeurIPS 2026"],
     url: "https://t.me/robofuture/173",
-    title: [
-      "Моя первая статья на NeurIPS и доклад «Сжатие приводит к истине?»",
-      "My first NeurIPS paper and a talk on compression and truth",
-    ],
-    date: "09.2026",
+    views: 10600,
+    reactions: 223,
+    date: "26.09.2026",
   },
   {
-    id: "1",
-    title: [
-      "AI + генетика — личный генетический консультант на базе агента",
-      "AI + genetics — a personal genome consultant built with agents",
-    ],
-    date: "06.2026",
-    url: "https://t.me/robofuture/157",
-  },
-  {
-    id: "2",
-    title: [
-      "Truth as a Compression Artifact — почему модели предпочитают «правду»",
-      "Truth as a Compression Artifact — why models prefer “truth”",
-    ],
-    date: "04.2026",
-    url: "https://t.me/robofuture/147",
+    id: "186",
+    title: ["3D-игра в духе Elite для Dendy: один запрос и 20 минут", "A 3D game in the spirit of Elite for the NES: one prompt, 20 minutes"],
+    url: "https://t.me/robofuture/186",
+    views: 8780,
+    reactions: 84,
+    date: "17.11.2026",
   },
 ];
 
@@ -385,7 +376,7 @@ function localize(lang: "ru" | "en") {
       description: item.description[index],
     })),
     posts: posts.map(translate),
-    videos: videos.map(translate),
+    videos: videos.map(translate).map((item) => ({ ...item, about: item.about[index] })),
     forecasts: forecasts.map(({ said, came, ...rest }) => ({ ...rest, said: { ...said, text: said.text[index] }, ...(came && { came: { ...came, text: came.text[index] } }) })),
     skills,
     stats: [

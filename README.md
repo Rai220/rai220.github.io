@@ -1,6 +1,6 @@
 # Konstantin Krestnikov · [krestnikov.org](https://krestnikov.org/)
 
-A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built as one descent. Training a network means walking down a loss landscape, so the page does too: a robot wanderer sets off from a summit at dawn and walks down a valley past what its owner has achieved. He crosses the salt flat where the NeurIPS paper is laid out as pits and a hundred balls, visits an open-air gallery of the projects in the dunes, and reaches a still lake at night. Whatever can be counted is counted: stacks of stones are benchmark scores, each ball is one per cent of probability, and every small cube of the SDK's sculpture is a thousand downloads.
+A bilingual portfolio in [Russian](https://krestnikov.org/) and [English](https://krestnikov.org/en/) built as one descent. Training a network means walking down a loss landscape, so the page does too: a robot wanderer sets off from a summit at dawn and walks down a valley past what its owner has achieved. He crosses the salt flat where the NeurIPS paper is laid out as pits and a hundred balls, visits an open-air gallery of the projects in the dunes, runs the projector in a cinema under the evening sky, where the most viewed videos and posts of the year are on, and reaches a still lake at night. Whatever can be counted is counted: stacks of stones are benchmark scores, each ball is one per cent of probability, and every small cube of the SDK's sculpture is a thousand downloads.
 
 [Desktop preview](docs/desktop.jpg) · [Mobile preview](docs/mobile.jpg)
 
@@ -28,14 +28,14 @@ The tests read the generated files, so build first. GitHub Actions runs the same
 
 ## Update the content
 
-- `shared/portfolio.ts` holds projects, publications, videos, posts and the API data. Translation pairs are ordered Russian, then English. Keep IDs stable and newest posts first.
+- `shared/portfolio.ts` holds projects, publications, videos, posts and the API data. Translation pairs are ordered Russian, then English. Keep IDs stable.
 - `client/page.ts` holds the remaining copy, links and metadata in both languages. The dev server and the production build use the same page function.
 - The gallery in the dunes takes its plinths and name plates from the projects on the page. A new project needs a sculpture in `client/src/world/works.ts`. Without one it gets the cube.
 - `npx tsx scripts/downloads.ts` counts the downloads of the SDK in the public PyPI logs and writes them into `shared/portfolio.ts`. The page rounds them by itself. The cube has 2197 small cubes, one per thousand; change `CELLS` in `works.ts` when that is no longer true.
 - `scores` in `shared/portfolio.ts` are the benchmarks from the technical report of GigaChat 4. The stacks of stones in the valley are built from the same rows.
 - `forecasts` are things that were built or predicted before others came out with them. Both sides need a public source with a date, and a test checks the order. `sign` names the picture the mosaic shows, see `client/src/world/pictures.ts`.
-- View counts of the talks (`views`) are rounded down on the page. Update them by hand now and then.
-- A new video needs a still for the mosaic wall: 160 × 90 WebP, named by its YouTube id, in `client/src/world/stills`. Without one the wall shows a play button. Texts get the sign of whoever published them, see `client/src/world/pictures.ts`.
+- `videos` and `posts` are a selection of the most viewed ones of the year, the most viewed first; a test checks year and order. Views come from the public pages of YouTube and Telegram and are rounded down on the page. Update them by hand together with `counted`, the day they were read.
+- A new video needs a still for the cinema: 480 × 270 WebP, named by its YouTube id, in `client/src/world/cinema/stills`. Without one its title appears on a card, as it does for posts. On the mosaic wall articles get the sign of whoever published them, see `client/src/world/pictures.ts`.
 - The sharing cards are `client/public/share-ru.jpg` and `client/public/share-en.jpg`, 1200 × 630.
 - `scripts/prerender.ts` creates the public pages and keeps the earlier `/demo/` links working. Both demo routes are marked noindex and omit analytics.
 - The API exposes `projects`, `articles`, `posts`, `videos`, `forecasts`, `skills` and `stats`, for example `/api/projects?lang=en`. Both deployments also serve `/api/projects.json` and `/api/projects.en.json`.
@@ -56,6 +56,7 @@ All text is static HTML and readable without scripts. `client/src/main.ts` runs 
 | `meadow.ts`, `cubic.ts` | The footpath in the valley with its stones, plants and stacks, and the talking speaker of 2013 |
 | `salt/` | The experiment: pits pressed into the salt, balls that roll in and collide |
 | `mosaic.ts`, `stele.ts`, `wall.ts` | The monument: nine thousand tiles that fly in, turn over into pictures and ripple when hit |
+| `cinema/` | The open-air cinema: the film and its cloth, the beam of light that carries the colours of the picture, the projector, the audience and the paper planes |
 | `body.ts`, `robot.ts`, `ribbon.ts` | The wanderer: what he is made of, how he moves, and the cloth of his scarf |
 | `summit/` | The first screen: composition, crag, cloud sea, light between the letters, birds and a rope team on a letter |
 | `clouds.ts`, `sheet.ts` | Clouds and distant peaks as baked cut-outs, and the grey sheets their data travels in |

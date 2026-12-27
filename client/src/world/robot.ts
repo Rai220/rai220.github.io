@@ -28,6 +28,8 @@ export interface Stance {
   swing?: number;
   /** Angle of the hanging left arm, forwards above 0. */
   arm?: number;
+  /** Direction of a handle at the target of the right hand, towards the thumb: the hand closes round it. */
+  grip?: V3;
   /** Foot of the staff; null hides it. A right hand with a target closes round it. */
   staff: V3 | null;
   /** What the staff leans on when he has let go of it. */
@@ -229,7 +231,7 @@ export class Robot {
       // Toes stay flat while the heel comes up.
       mul(m[T + 3], m[T + 2], pose(local, side * 0.004, -0.0735, -0.080, 0, clamp(-foot.pitch, 0, 0.62), 0));
     }
-    const stick = p.staff && !p.prop && p.hands[1] ? norm(sub(p.hands[1], p.staff)) : null;
+    const stick = p.grip ?? (p.staff && !p.prop && p.hands[1] ? norm(sub(p.hands[1], p.staff)) : null);
     for (const k of [0, 1] as const) this.arm(p, k, stick, time, ease);
     this.staff(p, fwd, wind, time, dt);
     for (let i = 0; i < B.Scarf; i++) this.cast.set(this.base + i, m[i]);
